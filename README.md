@@ -14,6 +14,7 @@ Serve `game/` with any static server (or `node serve.ts`) and open it in desktop
 - **Click a tile** (or **Space** ahead of you) — use the equipped tool
 - **1–4** — Hoe, Seeds, Watering Can, Harvest Hands · **5** — place a sprinkler
 - **Q** — switch seed type · **E** — collect eggs, shear sheep, milk cows / sleep at the farmhouse
+- **F** — cast / reel in at the pond (fishing rod required) · **V** — save now · **R R** — new game
 - **B** — market · **O** — daily orders · **C** — calendar · **N** — sleep · **H** — help · **M** — sound
 
 ## The loop
@@ -22,12 +23,20 @@ Till soil with the hoe, plant seeds, water them every day, and watch crops grow 
 
 Every morning the orders board pins up three new requests from the townsfolk — fill one from your harvest and produce and it pays 60% above market. Prices move with the seasons: a crop peaks in its best season, and the town's wanted crop of the day pays half again. Hens lay an egg each morning, sheep grow wool back over two sleeps, and cows give fresh milk every morning. Sleep at the farmhouse to end the day and refill your energy.
 
+The sky has its own mind: rain waters every tilled tile overnight, and a storm holds the crops back a night — the calendar shows the next three mornings so you can plan around it. The pond is not decoration: buy a fishing rod at the market, cast from the bank with **F**, and reel in when the bobber dips. Sunny Perch, Moon Carp and the rare Golden Koi all sell at the market, and the travelling merchant (about one morning in four) pays double for fish.
+
+There is a finish line now: the HUD tracks the Year 1 goal — **earn 2,000c before Day 40 ends** — with milestones along the way and a harvest festival when you get there. A five-step tutorial walks a new farmer through till, plant, water, sleep and harvest, and the farm saves itself to the browser every night, picking up where it left off.
+
 Eight original crops: **Springpea** (fast, Spring), **Goldcorn** (Spring/Summer), **Sunmelon** (slow and dear, Summer), **Rubytom** (Summer/Autumn), **Pumpking** (Autumn), **Azureberry** (slow and dear, Autumn/Winter), **Frostcarrot** (Winter), **Moonbean** (rare, any season). Four seasons of ten days each, with a calendar to plan around.
 
 ## Files
 
 | File | Job |
 |---|---|
+| `game/src/weather.js` | Weather, forecast, travelling merchant |
+| `game/src/fishing.js` | Pond fishing: cast, bite, catch |
+| `game/src/goals.js` | Year 1 goal, festival, day-1 tutorial |
+| `game/src/save.js` | Save / load in local storage |
 | `game/src/main.js` | Game loop and wiring |
 | `game/src/config.js` | Tuning, crops, animals, seasons, palette |
 | `game/src/state.js` | Game state, days and seasons |

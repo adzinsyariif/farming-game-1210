@@ -16,6 +16,10 @@ export function makeRng(seed) {
   };
 }
 
+function freshStats() {
+  return { planted: 0, watered: 0, harvested: 0, sold: 0, earned: 0, ordersDone: 0, sheared: 0, milked: 0, fished: 0 };
+}
+
 export function newGame() {
   const state = {
     day: 1,
@@ -28,6 +32,21 @@ export function newGame() {
     eggs: 0,
     wool: 0,
     milk: 0,
+    // Fishing: the rod, the catch so far, and the live cast.
+    hasRod: false,
+    fish: { perch: 0, carp: 0, koi: 0 },
+    fishing: { active: false, phase: 'idle', timer: 0, biteAt: 0, bobX: 0, bobY: 0, casts: 0, frozen: false },
+    // Weather and the travelling merchant for the current day.
+    weather: 'sunny',
+    merchant: false,
+    // The Year 1 goal: 2,000c earned before Day 40 ends.
+    goalMilestones: [],
+    goalComplete: false,
+    endingOpen: false,
+    // Day-1 tutorial progress; the golden-hour look is for screenshots.
+    tutorialStep: 0,
+    tutorialDone: false,
+    atmosphere: 'day',
     // Soil tiles: { tilled, watered, crop, points, sprinkler }
     soil: [],
     north: [],
@@ -52,7 +71,7 @@ export function newGame() {
     now: 0,
     slept: false,
     floaters: [],
-    stats: { planted: 0, watered: 0, harvested: 0, sold: 0, earned: 0, ordersDone: 0, sheared: 0, milked: 0 },
+    stats: freshStats(),
     decor: [],
     particles: [],
     butterflies: [],

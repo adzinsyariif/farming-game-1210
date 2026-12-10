@@ -91,6 +91,16 @@ export function drawToolInHand(ctx, tool, face, swing) {
     ctx.beginPath(); ctx.roundRect(-6, -6, 12, 10, 3); ctx.fill();
     ctx.fillStyle = '#7ec850';
     ctx.beginPath(); ctx.arc(-2, -8, 3, 0, Math.PI * 2); ctx.arc(3, -9, 3, 0, Math.PI * 2); ctx.fill();
+  } else if (tool === 'rod') {
+    // A fishing rod: a long slim pole with a line dropping to the water.
+    ctx.strokeStyle = '#8a5a34';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, 4); ctx.lineTo(10, -20); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(10, -20); ctx.lineTo(14, -6); ctx.stroke();
+    ctx.fillStyle = '#e05a4e';
+    ctx.beginPath(); ctx.arc(14, -5, 2.5, 0, Math.PI * 2); ctx.fill();
   } else {
     // Harvest hands: a little woven basket.
     ctx.fillStyle = '#b98a4a';
@@ -223,6 +233,9 @@ export function drawPond(ctx, x, y, w, h, time) {
   ctx.save();
   ctx.fillStyle = PALETTE.water;
   ctx.beginPath(); ctx.ellipse(x, y, w / 2, h / 2, 0, 0, Math.PI * 2); ctx.fill();
+  // A soft highlight so the water reads as a surface, not a flat disc.
+  ctx.fillStyle = 'rgba(255,255,255,0.10)';
+  ctx.beginPath(); ctx.ellipse(x - 18, y - 12, w / 4, h / 5, -0.3, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = '#8ec8e8';
   ctx.lineWidth = 2;
   for (let i = 0; i < 3; i++) {
@@ -230,6 +243,24 @@ export function drawPond(ctx, x, y, w, h, time) {
     ctx.beginPath();
     ctx.ellipse(x + Math.sin(ph) * 8, y + (i - 1) * 12, 14 + Math.sin(ph) * 4, 3.5, 0, 0, Math.PI * 2);
     ctx.stroke();
+  }
+  // Sunlight glints that twinkle on the water.
+  for (let i = 0; i < 4; i++) {
+    const tw = 0.35 + 0.4 * Math.abs(Math.sin(time * 1.7 + i * 1.9));
+    ctx.fillStyle = `rgba(255,255,255,${tw})`;
+    const gx = x - 40 + i * 26 + Math.sin(time * 0.6 + i * 2.4) * 4;
+    const gy = y - 14 + (i % 2) * 22;
+    ctx.beginPath();
+    ctx.moveTo(gx, gy - 5); ctx.lineTo(gx + 2, gy); ctx.lineTo(gx, gy + 5); ctx.lineTo(gx - 2, gy);
+    ctx.closePath(); ctx.fill();
+  }
+  // Two lily pads where the fish hide.
+  ctx.fillStyle = '#4da33a';
+  for (const [lx, ly, lr] of [[-38, 12, 9], [34, -8, 7]]) {
+    ctx.beginPath();
+    ctx.arc(x + lx, y + ly, lr, 0.3, Math.PI * 2 - 0.3);
+    ctx.lineTo(x + lx, y + ly);
+    ctx.fill();
   }
   ctx.restore();
 }

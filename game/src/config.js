@@ -19,7 +19,7 @@ export const VIEW_H = 720;
 export const PASTURE = { x: 44, y: 286, w: 204, h: 176 };
 
 export const ENERGY_MAX = 100;
-export const COST = { till: 4, plant: 2, water: 2, harvest: 2, place: 3, shear: 4, milk: 2 };
+export const COST = { till: 4, plant: 2, water: 2, harvest: 2, place: 3, shear: 4, milk: 2, fish: 2 };
 
 // One season lasts this many days; the year cycles Spring, Summer, Autumn, Winter.
 export const SEASON_LENGTH = 10;
@@ -98,6 +98,28 @@ export const PRODUCE = {
   milk: { id: 'milk', name: 'Milk', sellPrice: 15 },
 };
 
+// Fish in the pond: the common perch, the shy moon carp, and the rare
+// golden koi that is worth a whole morning of harvest.
+export const FISH = {
+  perch: { id: 'perch', name: 'Sunny Perch', price: 12 },
+  carp: { id: 'carp', name: 'Moon Carp', price: 25 },
+  koi: { id: 'koi', name: 'Golden Koi', price: 60 },
+};
+
+// The Year 1 goal: earn this many coins before the year ends (Day 40).
+export const GOAL_TARGET = 2000;
+export const GOAL_DEADLINE_DAY = 40;
+export const GOAL_MILESTONES = [500, 1000, 1500];
+
+// The day-1 tutorial, one real job per step.
+export const TUTORIAL_STEPS = [
+  'Welcome! Till a tile: press 1, then click the field.',
+  'Plant a seed: press 2, pick a seed, click the tilled tile.',
+  'Water it: press 3, then click the crop you planted.',
+  'Sleep to grow: walk to the farmhouse and press N.',
+  'Harvest when ready: press 4, click the ripe crop. Then sell it!',
+];
+
 // Upgrades sold in the market. Each one opens a new way to play.
 export const UPGRADES = {
   sprinkler: {
@@ -119,6 +141,10 @@ export const UPGRADES = {
   cow: {
     id: 'cow', name: 'Gentle Cow', price: 250,
     blurb: 'A calm cow in the pasture. Fresh milk every morning.',
+  },
+  fishingrod: {
+    id: 'fishingrod', name: 'Fishing Rod', price: 45,
+    blurb: 'A sturdy rod for the pond. Press F at the bank to cast.',
   },
 };
 export const MAX_HENS = 4;

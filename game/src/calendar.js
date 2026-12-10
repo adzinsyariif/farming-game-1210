@@ -4,6 +4,7 @@
 
 import { CROPS, CROP_ORDER, SEASONS, SEASON_LENGTH } from './config.js';
 import { seasonOf, seasonDayOf, yearOf } from './state.js';
+import { forecast, weatherLabel } from './weather.js';
 
 export function dayLabel(day) {
   return `Day ${day} · Year ${yearOf(day)}`;
@@ -33,4 +34,10 @@ export function calendarRows(day) {
     const current = seasonOf(day) === season;
     return { season, best, peak, current, dayInSeason: current ? seasonDayOf(day) : 0 };
   });
+}
+
+// One line for the calendar's forecast: the next three mornings.
+export function forecastText(day) {
+  return forecast(day)
+    .map((f) => `Day ${f.day}: ${weatherLabel(f.day)}`).join('  ·  ');
 }

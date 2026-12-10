@@ -4,17 +4,23 @@
 
 import {
   FIELD_COLS, FIELD_ROWS, FIELD_X, FIELD_Y, NORTH_COLS, NORTH_ROWS,
-  NORTH_X, NORTH_Y, TILE,
+  NORTH_X, NORTH_Y, TILE, CROPS,
 } from './config.js';
 import { tileAt, say } from './state.js';
 import { harvest, plant, till, water } from './farm.js';
-import { buySeed, sellCrop, sellProduce, buyUpgrade } from './shop.js';
+import { buySeed, sellCrop, sellProduce, sellFish, buyUpgrade } from './shop.js';
 import { deliverOrder } from './orders.js';
+import { reelFishing, POND } from './fishing.js';
 import { playSound } from './audio.js';
 import { regions } from './render.js';
 
 function inside(r, x, y) {
   return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+}
+
+// True when a click lands on the pond's ellipse.
+function isPondClick(x, y) {
+  return ((x - POND.x) / POND.rx) ** 2 + ((y - POND.y) / POND.ry) ** 2 <= 1;
 }
 
 export function tileFromPoint(state, x, y) {
@@ -57,7 +63,22 @@ export function useToolOnTile(state, hit) {
         });
       }
     }
-  } else if (state.tool === 'harvest') { ok = harvest(state, tile); if (ok) playSound('harvest'); }
+  } else if (state.tool === 'harvest') {
+    const cropId = tile.crop;
+    ok = harvest(state, tile);
+    if (ok) {
+      playSound('harvest');
+      // A burst of fruit-coloured leaves where the crop came out.
+      const color = cropId ? CROPS[cropId].fruit : '#7ec850';
+      for (let i = 0; i < 8; i++) {
+        state.particles.push({
+          x: cx + (Math.random() - 0.5) * 24, y: cy - 10,
+          vx: (Math.random() - 0.5) * 50, vy: -40 - Math.random() * 40,
+          life: 0.9, color,
+        });
+      }
+    }
+  }
   if (ok) {
     p.face = cx >= p.x ? 1 : -1;
     p.swing = 1;
@@ -94,6 +115,10 @@ export function handleShopClick(state, x, y) {
       else playSound('error');
     } else if (row.kind === 'produce') {
       const gain = sellProduce(state, row.id);
+      if (gain > 0) { playSound('coin'); say(state, `Sold for ${gain}c.`); }
+      else playSound('error');
+    } else if (row.kind === 'fish') {
+      const gain = sellFish(state, row.id);
       if (gain > 0) { playSound('coin'); say(state, `Sold for ${gain}c.`); }
       else playSound('error');
     } else if (row.kind === 'upgrade') {
@@ -149,6 +174,14 @@ export function handleClick(state, x, y) {
       playSound('click');
       return;
     }
+  }
+  // A click on the pond casts (or reels in) the fishing line, when the
+  // farmer is standing on the bank.
+  if (isPondClick(x, y)) {
+    if (reelFishing(state)) playSound('coin');
+    else if (state.fishing.active) playSound('water');
+    else playSound('error');
+    return;
   }
   // A click on a soil tile uses the equipped tool there.
   const hit = tileFromPoint(state, x, y);

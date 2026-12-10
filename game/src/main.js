@@ -13,24 +13,41 @@ import { collectLivestock, tickLivestock } from './livestock.js';
 import { generateDailyOrders } from './orders.js';
 import { ensureAudio, playSound, setMuted } from './audio.js';
 import { applyShot } from './shots.js';
+import { weatherForDay, merchantForDay } from './weather.js';
+import { castFishing, reelFishing, tickFishing } from './fishing.js';
+import { checkGoal, tickTutorial } from './goals.js';
+import { saveGame, loadGame, applySave, clearSave, hasSave } from './save.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 canvas.width = VIEW_W;
 canvas.height = VIEW_H;
 
-const state = newGame();
+// Screenshot staging: ?shot=cover|orders|market|animals grows a full farm.
+const params = new URLSearchParams(location.search);
+const shot = params.get('shot');
+const fresh = params.get('fresh') === '1';
+
+// A saved farm picks up where it left off — unless a screenshot preset
+// or ?fresh=1 asks for a clean Day 1 instead.
+let state = newGame();
+if (!shot && !fresh && hasSave()) {
+  applySave(state, loadGame());
+  state.weather = weatherForDay(state.day);
+  state.merchant = merchantForDay(state.day);
+  say(state, `Welcome back — Day ${state.day} on the farm.`);
+} else {
+  state.weather = weatherForDay(state.day);
+  state.merchant = merchantForDay(state.day);
+}
 generateDailyOrders(state);
 const input = makeInput();
 attachInput(input, canvas);
 
-// Screenshot staging: ?shot=cover|orders|market|animals grows a full farm.
-const params = new URLSearchParams(location.search);
-const shot = params.get('shot');
 if (shot) applyShot(state, shot);
 
 // Playtest hook: automation reads and drives the live game through this.
-window.__farm = { state, input };
+window.__farm = { state, input, weatherForDay, castFishing, reelFishing, saveGame, loadGame };
 
 let last = performance.now();
 let fade = 0;
@@ -44,6 +61,19 @@ function doSleep() {
     fade = 0;
     if (state.eggsOnGround.length > 0) playSound('egg');
   }, 450);
+}
+
+// Start over on Day 1, in place, so the live game and the playtest hook
+// keep pointing at the same state object.
+function resetToNewGame(state) {
+  clearSave();
+  const freshState = newGame();
+  for (const key of Object.keys(state)) delete state[key];
+  Object.assign(state, freshState);
+  state.weather = weatherForDay(1);
+  state.merchant = merchantForDay(1);
+  generateDailyOrders(state);
+  state.helpOpen = false;
 }
 
 function handleKeys() {
@@ -77,6 +107,26 @@ function handleKeys() {
   }
   if (consumePress(input, 'h')) state.helpOpen = !state.helpOpen;
   if (consumePress(input, 'm')) { state.muted = !state.muted; setMuted(state.muted); }
+  if (consumePress(input, 'f')) {
+    if (reelFishing(state)) playSound('coin');
+    else if (state.fishing.active) playSound('water');
+  }
+  if (consumePress(input, 'v')) {
+    if (saveGame(state)) say(state, 'Farm saved.');
+    else say(state, 'Could not save — this browser blocks storage.');
+  }
+  if (consumePress(input, 'r')) {
+    // New game takes two presses: the first arms it, the second clears
+    // the save and starts over on Day 1.
+    if (state.newGameArmed && state.now - state.newGameArmedAt < 3000) {
+      resetToNewGame(state);
+      say(state, 'A brand-new farm — Day 1.');
+    } else {
+      state.newGameArmed = true;
+      state.newGameArmedAt = state.now;
+      say(state, 'Press R again to start a new game (your save will be cleared).');
+    }
+  }
   if (consumePress(input, 'n')) doSleep();
   if (consumePress(input, 'e')) {
     const got = collectEggs(state);
@@ -87,7 +137,7 @@ function handleKeys() {
     if (Math.abs(state.player.x - 110) < 80 && Math.abs(state.player.y - 130) < 80) doSleep();
   }
   if (consumePress(input, ' ')) useToolAhead(state);
-  if (consumePress(input, 'Escape')) { state.shopOpen = false; state.ordersOpen = false; state.calendarOpen = false; }
+  if (consumePress(input, 'Escape')) { state.shopOpen = false; state.ordersOpen = false; state.calendarOpen = false; state.endingOpen = false; }
 }
 
 function frame(now) {
@@ -110,6 +160,9 @@ function frame(now) {
   tickSwing(state.player, dt);
   tickHens(state, dt, time);
   tickLivestock(state, dt, time);
+  tickFishing(state, dt);
+  tickTutorial(state);
+  checkGoal(state);
 
   // Water droplets fall and fade; coin notes float up and fade.
   for (const p of state.particles) {
@@ -124,10 +177,11 @@ function frame(now) {
   }
   state.floaters = state.floaters.filter((f) => f.life > 0);
 
-  // Clicks.
+  // Clicks. A click dismisses the harvest festival first.
   const click = consumeClick(input);
   if (click) {
-    if (state.tool === 'sprinkler') {
+    if (state.endingOpen) { state.endingOpen = false; }
+    else if (state.tool === 'sprinkler') {
       const hit = tileFromPoint(state, click.x, click.y);
       if (hit && placeSprinkler(state, hit.tile)) {
         state.tool = 'hoe';

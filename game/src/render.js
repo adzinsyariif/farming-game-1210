@@ -6,10 +6,12 @@
 import {
   CROPS, CROP_ORDER, FIELD_COLS, FIELD_ROWS, FIELD_X, FIELD_Y,
   NORTH_COLS, NORTH_ROWS, NORTH_X, NORTH_Y, PALETTE, TILE,
-  TOOL_ORDER, TOOLS, VIEW_W, VIEW_H,
+  TOOL_ORDER, TOOLS, VIEW_W, VIEW_H, GOAL_TARGET, GOAL_DEADLINE_DAY,
 } from './config.js';
 import { seasonOf, seasonDayOf } from './state.js';
-import { seasonLabel, dayLabel, calendarRows, seasonColor } from './calendar.js';
+import { goalProgress, goalDaysLeft, goalPercent, tutorialActive, tutorialStepText } from './goals.js';
+import { totalFish } from './fishing.js';
+import { seasonLabel, dayLabel, calendarRows, seasonColor, forecastText } from './calendar.js';
 import { drawCrop } from './crops.js';
 import { drawHen, drawEgg } from './animals.js';
 import { drawSheep, drawCow, livestockHint } from './livestock.js';
@@ -109,6 +111,12 @@ function produceIcon(ctx, kind, x, y) {
   } else if (kind === 'wool') {
     ctx.fillStyle = '#f7f3e8';
     ctx.beginPath(); ctx.arc(x - 3, y, 5, 0, Math.PI * 2); ctx.arc(x + 3, y, 5, 0, Math.PI * 2); ctx.arc(x, y - 4, 5, 0, Math.PI * 2); ctx.fill();
+  } else if (kind === 'fish') {
+    ctx.fillStyle = '#5fb3d9';
+    ctx.beginPath(); ctx.ellipse(x, y, 8, 5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x + 7, y); ctx.lineTo(x + 13, y - 5); ctx.lineTo(x + 13, y + 5); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#3a2a1a';
+    ctx.beginPath(); ctx.arc(x - 4, y - 1, 1.2, 0, Math.PI * 2); ctx.fill();
   } else {
     ctx.fillStyle = '#bfe3f2';
     ctx.beginPath(); ctx.roundRect(x - 5, y - 8, 10, 16, 3); ctx.fill();
@@ -207,7 +215,7 @@ function drawInventoryBar(ctx, state) {
     text(ctx, crop.short, x + 26, y + 22, 10, PALETTE.ink, 'bold');
     text(ctx, `x${state.seeds[cropId] || 0}`, x + 26, y + 40, 11, '#6a5138');
     regions.seeds.push({ id: cropId, x, y: y + 10, w: 70, h: 44 });
-    x += 74;
+    x += 72;
   }
   // Harvest: labelled like v1, one dot per crop with a bigger count.
   x += 8;
@@ -221,11 +229,11 @@ function drawInventoryBar(ctx, state) {
     ctx.lineWidth = 1;
     ctx.stroke();
     text(ctx, `${state.harvest[cropId] || 0}`, x + 12, y + 44, 13, PALETTE.ink, 'bold', 'center');
-    x += 22;
+    x += 20;
   }
-  // Animal produce: eggs, wool, milk.
+  // Animal produce: eggs, wool, milk — and the morning's catch.
   x += 4;
-  const produce = [['egg', state.eggs], ['wool', state.wool], ['milk', state.milk]];
+  const produce = [['egg', state.eggs], ['wool', state.wool], ['milk', state.milk], ['fish', totalFish(state)]];
   for (const [kind, n] of produce) {
     produceIcon(ctx, kind, x + 8, y + 32);
     text(ctx, `x${n}`, x + 20, y + 32, 13, PALETTE.ink, 'bold');
@@ -233,8 +241,42 @@ function drawInventoryBar(ctx, state) {
   }
 }
 
+function drawGoalChip(ctx, state) {
+  // The Year 1 goal, top-right under the HUD: what the farm is working
+  // toward, how far along it is, and how many mornings are left.
+  const earned = goalProgress(state);
+  const daysLeft = goalDaysLeft(state);
+  const x = 984, y = 64, w = 282, h = 30;
+  ctx.fillStyle = 'rgba(255,247,224,0.94)';
+  roundRect(ctx, x, y, w, h, 9);
+  ctx.fill();
+  ctx.strokeStyle = '#c9a227';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  text(ctx, '★', x + 14, y + 16, 16, '#c99a1a', 'bold');
+  text(ctx, `Goal ${earned}/${GOAL_TARGET}c`, x + 32, y + 11, 13, PALETTE.ink, 'bold');
+  text(ctx, `Day ${state.day} of ${GOAL_DEADLINE_DAY} · ${daysLeft} left`, x + 32, y + 23, 10, '#6a5138');
+  ctx.fillStyle = '#e0d4b8';
+  roundRect(ctx, x + 196, y + 8, 74, 14, 7);
+  ctx.fill();
+  ctx.fillStyle = '#7ec850';
+  roundRect(ctx, x + 196, y + 8, Math.max(10, 74 * goalPercent(state)), 14, 7);
+  ctx.fill();
+}
+
+function drawTutorialBox(ctx, state) {
+  // The day-1 tutorial lives in its own box under the HUD, top-left —
+  // it replaces the help line while it runs, so the two never overlap.
+  const x = 16, y = 64, w = 440, h = 46;
+  ctx.fillStyle = 'rgba(58,42,26,0.92)';
+  roundRect(ctx, x, y, w, h, 10);
+  ctx.fill();
+  text(ctx, `Tutorial ${Math.min((state.tutorialStep || 0) + 1, 5)}/5`, x + 14, y + 14, 12, '#ffe9a8', 'bold');
+  text(ctx, tutorialStepText(state), x + 14, y + 32, 12, '#fff7e0');
+}
+
 function drawHelpLine(ctx, state) {
-  if (!state.helpOpen) return;
+  if (!state.helpOpen || tutorialActive(state)) return;
   const lines = [
     'WASD / arrows: walk   ·   Click a tile: use tool   ·   Space: use tool ahead',
     '1-4: tools   ·   Q: next seed   ·   B: market   ·   O: orders   ·   C: calendar   ·   N: sleep   ·   E: collect',
@@ -263,10 +305,101 @@ function drawFloaters(ctx, state) {
   ctx.globalAlpha = 1;
 }
 
+// Rain and storm: streaks falling over the whole farm, faster and
+// darker when a storm is in. Drawn over the world, under the panels.
+function drawRain(ctx, state, time) {
+  const storm = state.weather === 'storm';
+  const drops = storm ? 90 : 60;
+  const speed = storm ? 900 : 620;
+  ctx.strokeStyle = storm ? 'rgba(180,200,230,0.6)' : 'rgba(190,220,245,0.5)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < drops; i++) {
+    const x = (i * 97 + time * 160) % 1280;
+    const y = 56 + ((i * 173 + time * speed) % 640);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - 4, y + 18);
+    ctx.stroke();
+  }
+  if (storm) {
+    ctx.fillStyle = 'rgba(30,40,70,0.10)';
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+}
+
+// Golden hour: a warm wash over the farm, a low sun, and the farmhouse
+// windows lit — the cover shot's atmosphere.
+function drawDusk(ctx, state) {
+  const grad = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+  grad.addColorStop(0, 'rgba(255,150,60,0.14)');
+  grad.addColorStop(0.6, 'rgba(255,120,60,0.08)');
+  grad.addColorStop(1, 'rgba(80,40,120,0.18)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  ctx.fillStyle = 'rgba(255,190,90,0.95)';
+  ctx.beginPath(); ctx.arc(640, 95, 24, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,220,140,0.55)';
+  ctx.beginPath(); ctx.arc(640, 95, 36, 0, Math.PI * 2); ctx.fill();
+  // Farmhouse windows glow at dusk.
+  ctx.fillStyle = 'rgba(255,210,110,0.95)';
+  ctx.fillRect(68, 126, 18, 16);
+  ctx.fillRect(134, 126, 18, 16);
+}
+
+// The fishing line: a bobber on the pond, ripples while waiting, and a
+// big "!" while the bite window is open.
+function drawFishing(ctx, state, time) {
+  const f = state.fishing;
+  if (!f.active) return;
+  const bob = f.phase === 'bite' ? Math.sin(time * 20) * 3 : 0;
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(f.bobX, f.bobY, 12 + Math.sin(time * 3) * 3, 4, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#e05a4e';
+  ctx.beginPath(); ctx.arc(f.bobX, f.bobY + bob, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(f.bobX, f.bobY + bob - 3, 5, Math.PI, 0); ctx.fill();
+  if (f.phase === 'bite') {
+    text(ctx, '!', f.bobX, f.bobY - 26, 26, '#e05a4e', 'bold', 'center');
+  }
+}
+
+// The harvest festival: the Year 1 goal is reached, and the farm
+// celebrates with the season's numbers.
+function drawEnding(ctx, state) {
+  ctx.fillStyle = 'rgba(20,16,40,0.55)';
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  const px = 390, py = 170, pw = 500, ph = 320;
+  ctx.fillStyle = PALETTE.hud;
+  roundRect(ctx, px, py, pw, ph, 16);
+  ctx.fill();
+  ctx.strokeStyle = '#c99a1a';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  text(ctx, '★ Harvest Festival! ★', 640, py + 40, 28, PALETTE.ink, 'bold', 'center');
+  text(ctx, `You earned ${goalProgress(state)}c before the end of Year 1.`, 640, py + 80, 17, '#6a5138', 'bold', 'center');
+  const lines = [
+    `Days on the farm: ${state.day}`,
+    `Crops harvested: ${state.stats.harvested}`,
+    `Orders filled: ${state.stats.ordersDone}`,
+    `Fish caught: ${state.stats.fished || 0}`,
+    `Animals tended: ${state.sheep.length + state.cows.length + state.hens} friends`,
+  ];
+  let y = py + 130;
+  for (const line of lines) {
+    text(ctx, line, 640, y, 16, PALETTE.ink, 'bold', 'center');
+    y += 30;
+  }
+  text(ctx, 'The farm is yours — keep growing, or start a new year (R).', 640, py + ph - 40, 14, '#6a5138', 'bold', 'center');
+  text(ctx, 'Click or press Esc to keep playing', 640, py + ph - 16, 13, '#6a5138', 'bold', 'center');
+}
+
 function drawShopPanel(ctx, state) {
   const rows = shopRows(state);
   const panelW = 660;
-  const panelH = 134 + rows.length * 40;
+  const panelH = 134 + rows.length * 30;
   const px = (VIEW_W - panelW) / 2;
   const py = 88;
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
@@ -296,26 +429,28 @@ function drawShopPanel(ctx, state) {
     regions.shopTabs.push({ id: tab, x: tx, y: py + 66, w: 110, h: 30 });
     tx += 120;
   }
-  text(ctx, 'Click a row to buy or sell · B or Esc to close', px + 24, py + panelH - 16, 13, '#6a5138');
+  text(ctx, state.merchant
+    ? 'Travelling merchant in town — fish sell double today! · B or Esc to close'
+    : 'Click a row to buy or sell · B or Esc to close', px + 24, py + panelH - 16, 13, '#6a5138');
   regions.shop = [];
   let y = py + 106;
   for (const row of rows) {
     ctx.fillStyle = '#fffdf4';
-    roundRect(ctx, px + 14, y, panelW - 28, 34, 8);
+    roundRect(ctx, px + 14, y, panelW - 28, 30, 8);
     ctx.fill();
     ctx.strokeStyle = '#e0d4b8';
     ctx.lineWidth = 1.5;
     ctx.stroke();
-    text(ctx, row.label, px + 28, y + 11, 15, PALETTE.ink, 'bold');
-    text(ctx, row.detail, px + 28, y + 25, 12, '#6a5138');
-    const action = row.kind === 'seed' ? 'Buy 1' : row.kind === 'sell' || row.kind === 'produce' ? 'Sell all' : 'Buy';
+    text(ctx, row.label, px + 28, y + 9, 15, PALETTE.ink, 'bold');
+    text(ctx, row.detail, px + 28, y + 22, 11, '#6a5138');
+    const action = row.kind === 'seed' ? 'Buy 1' : row.kind === 'sell' || row.kind === 'produce' || row.kind === 'fish' ? 'Sell all' : 'Buy';
     ctx.fillStyle = '#4a7fc0';
-    roundRect(ctx, px + panelW - 96, y + 4, 82, 26, 8);
+    roundRect(ctx, px + panelW - 96, y + 3, 82, 24, 8);
     ctx.fill();
-    text(ctx, action, px + panelW - 55, y + 18, 13, '#fff', 'bold', 'center');
-    text(ctx, row.owned !== '' && row.owned !== undefined ? `have ${row.owned}` : '', px + panelW - 110, y + 18, 12, '#6a5138', 'bold', 'right');
-    regions.shop.push({ row, x: px + 14, y, w: panelW - 28, h: 34 });
-    y += 40;
+    text(ctx, action, px + panelW - 55, y + 16, 13, '#fff', 'bold', 'center');
+    text(ctx, row.owned !== '' && row.owned !== undefined ? `have ${row.owned}` : '', px + panelW - 110, y + 16, 12, '#6a5138', 'bold', 'right');
+    regions.shop.push({ row, x: px + 14, y, w: panelW - 28, h: 30 });
+    y += 30;
   }
 }
 
@@ -370,7 +505,7 @@ function drawOrdersPanel(ctx, state) {
 
 function drawCalendarPanel(ctx, state) {
   const rows = calendarRows(state.day);
-  const px = 330, py = 120, pw = 620, ph = 380;
+  const px = 330, py = 120, pw = 620, ph = 420;
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   ctx.fillStyle = PALETTE.hud;
@@ -394,17 +529,50 @@ function drawCalendarPanel(ctx, state) {
     if (row.current) text(ctx, `You are here · day ${row.dayInSeason}/10`, px + pw - 40, y + 42, 14, PALETTE.ink, 'bold', 'right');
     y += 66;
   }
-  text(ctx, 'C or Esc to close', px + 24, py + ph - 22, 14, '#6a5138');
+  const forecastLine = forecastText(state.day);
+  text(ctx, `Forecast — ${forecastLine}`, px + 24, py + ph - 44, 14, '#3e8fb5', 'bold');
+  text(ctx, 'C or Esc to close', px + 24, py + ph - 20, 14, '#6a5138');
 }
 
 export function drawWorld(ctx, state, time, hoverTile, mouse) {
-  // Grass.
+  // Grass: no more checkerboard. Each 48px cell rolls its own shade
+  // from a hash of its coordinates, so the lawn reads as a meadow —
+  // varied greens, the odd tuft, the odd wildflower — and every load
+  // of the farm looks exactly the same.
+  const grassHash = (gx, gy) => {
+    let h = (gx * 374761393 + gy * 668265263) ^ 0x5bf03635;
+    h = (h ^ (h >> 13)) * 1274126177;
+    return ((h ^ (h >> 16)) >>> 0) / 4294967296;
+  };
   ctx.fillStyle = PALETTE.grass;
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-  ctx.fillStyle = PALETTE.grassDark;
   for (let gy = 0; gy < 15; gy++) {
     for (let gx = 0; gx < 27; gx++) {
-      if ((gx + gy) % 2 === 0) ctx.fillRect(gx * 48, gy * 48, 48, 48);
+      const r = grassHash(gx, gy);
+      const x = gx * 48, y = gy * 48;
+      if (r < 0.26) {
+        ctx.fillStyle = PALETTE.grassDark;
+        ctx.fillRect(x, y, 48, 48);
+      } else if (r < 0.38) {
+        ctx.fillStyle = PALETTE.grassLight;
+        ctx.fillRect(x, y, 48, 48);
+      }
+      if (r > 0.86 && r < 0.94) {
+        // A tuft of grass: three short strokes.
+        ctx.strokeStyle = '#5a8f3a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x + 14, y + 30); ctx.lineTo(x + 12, y + 20);
+        ctx.moveTo(x + 22, y + 32); ctx.lineTo(x + 22, y + 20);
+        ctx.moveTo(x + 30, y + 30); ctx.lineTo(x + 32, y + 20);
+        ctx.stroke();
+      } else if (r >= 0.97) {
+        // A wildflower: a pink dot with a white heart.
+        ctx.fillStyle = '#f2a0c0';
+        ctx.beginPath(); ctx.arc(x + 24, y + 24, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.arc(x + 24, y + 24, 1.8, 0, Math.PI * 2); ctx.fill();
+      }
     }
   }
   // Drifting cloud shadows.
@@ -413,10 +581,21 @@ export function drawWorld(ctx, state, time, hoverTile, mouse) {
     const cx = ((time * 9 + i * 430) % 1500) - 110;
     ctx.beginPath(); ctx.ellipse(cx, 150 + i * 170, 150, 44, 0, 0, Math.PI * 2); ctx.fill();
   }
-  // Dirt path from the farmhouse to the field and the market.
-  ctx.fillStyle = PALETTE.path;
-  ctx.fillRect(150, 150, 900, 26);
-  ctx.fillRect(850, 150, 26, 330);
+  // Dirt path from the farmhouse to the field and the market: a chain of
+  // overlapping discs instead of a sharp rectangle, so the edges wander
+  // like a worn path — with a pebble here and there.
+  const pathDisc = (x, y) => {
+    ctx.fillStyle = PALETTE.path;
+    ctx.beginPath(); ctx.arc(x, y, 13, 0, Math.PI * 2); ctx.fill();
+  };
+  for (let x = 150; x <= 1050; x += 18) pathDisc(x, 163);
+  for (let y = 163; y <= 480; y += 18) pathDisc(863, y);
+  for (let i = 0; i < 14; i++) {
+    const px = 170 + grassHash(i, 3) * 860;
+    const py = 150 + grassHash(i, 11) * 26;
+    ctx.fillStyle = '#b89a68';
+    ctx.beginPath(); ctx.arc(px, py, 2.5, 0, Math.PI * 2); ctx.fill();
+  }
   // Season tint on the grass edges.
   const season = seasonOf(state.day);
   if (season === 'Autumn') {
@@ -478,13 +657,14 @@ export function drawWorld(ctx, state, time, hoverTile, mouse) {
   for (const sheep of state.sheep) drawSheep(ctx, sheep, time);
   for (const cow of state.cows) drawCow(ctx, cow, time);
 
-  // Watering particles.
+  // Watering particles — blue for water, fruit-coloured for harvest.
   for (const p of state.particles) {
-    ctx.fillStyle = `rgba(120,190,240,${Math.max(0, p.life)})`;
+    ctx.fillStyle = p.color || `rgba(120,190,240,${Math.max(0, p.life)})`;
     ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI * 2); ctx.fill();
   }
 
   drawFarmer(ctx, state.player, time);
+  drawFishing(ctx, state, time);
 
   // Winter snow: soft flakes drifting down over the farm.
   if (season === 'Winter') {
@@ -495,6 +675,10 @@ export function drawWorld(ctx, state, time, hoverTile, mouse) {
       ctx.beginPath(); ctx.arc(fx, fy, 2.2, 0, Math.PI * 2); ctx.fill();
     }
   }
+
+  // Rain, storm and golden hour sit over the world, under the panels.
+  if (state.weather === 'rain' || state.weather === 'storm') drawRain(ctx, state, time);
+  if (state.atmosphere === 'dusk') drawDusk(ctx, state);
 
   // Sleep prompt near the farmhouse door.
   const p = state.player;
@@ -516,10 +700,13 @@ export function drawWorld(ctx, state, time, hoverTile, mouse) {
   drawFloaters(ctx, state);
   drawTopBar(ctx, state);
   drawInventoryBar(ctx, state);
+  drawGoalChip(ctx, state);
+  if (tutorialActive(state)) drawTutorialBox(ctx, state);
   drawHelpLine(ctx, state);
   drawToast(ctx, state);
   if (state.shopOpen) drawShopPanel(ctx, state);
   if (state.ordersOpen) drawOrdersPanel(ctx, state);
   if (state.calendarOpen) drawCalendarPanel(ctx, state);
+  if (state.endingOpen) drawEnding(ctx, state);
   void mouse;
 }

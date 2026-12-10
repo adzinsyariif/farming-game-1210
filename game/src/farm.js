@@ -5,6 +5,9 @@
 import { CROPS, COST, ENERGY_MAX, FIELD_COLS, FIELD_ROWS, NORTH_COLS, NORTH_ROWS } from './config.js';
 import { cropInSeason, isReady, say } from './state.js';
 import { generateDailyOrders } from './orders.js';
+import { weatherForDay, merchantForDay } from './weather.js';
+import { checkGoal } from './goals.js';
+import { saveGame } from './save.js';
 
 export function spendEnergy(state, amount) {
   if (state.energy < amount) {
@@ -104,10 +107,22 @@ function sprinklerWaters(state, tile, col, row, field) {
   }
 }
 
-// One night passes: sprinklers water first, watered crops grow, hens lay,
+// Rain waters every tilled tile on both fields, so a rainy morning
+// starts with the watering already done.
+function waterAllTiles(state) {
+  for (const t of state.soil) if (t.tilled) t.watered = true;
+  if (state.northUnlocked) for (const t of state.north) if (t.tilled) t.watered = true;
+}
+
+// One night passes: rain waters the fields first, sprinklers water
+// next, watered crops grow (unless a storm holds them back), hens lay,
 // sheep grow their wool back, cows fill up with milk, and the board pins
-// up three fresh orders for the new day.
+// up three fresh orders for the new day. Then the farm saves itself.
 export function sleepNight(state) {
+  const weather = state.weather || 'sunny';
+  const storm = weather === 'storm';
+  const rain = weather === 'rain' || storm;
+  if (rain) waterAllTiles(state);
   const waterField = (tiles, cols, rows, field) => {
     tiles.forEach((tile, i) => {
       if (tile.sprinkler) sprinklerWaters(state, tile, i % cols, Math.floor(i / cols), field);
@@ -115,8 +130,10 @@ export function sleepNight(state) {
   };
   waterField(state.soil, FIELD_COLS, FIELD_ROWS, 'main');
   if (state.northUnlocked) waterField(state.north, NORTH_COLS, NORTH_ROWS, 'north');
-  state.soil.forEach((t) => growTile(state, t));
-  if (state.northUnlocked) state.north.forEach((t) => growTile(state, t));
+  if (!storm) {
+    state.soil.forEach((t) => growTile(state, t));
+    if (state.northUnlocked) state.north.forEach((t) => growTile(state, t));
+  }
   for (let i = 0; i < state.hens; i++) {
     state.eggsOnGround.push({ x: 1010 + i * 34, y: 420 + (i % 2) * 26 });
   }
@@ -128,5 +145,14 @@ export function sleepNight(state) {
   state.day += 1;
   state.energy = ENERGY_MAX;
   state.slept = true;
+  state.weather = weatherForDay(state.day);
+  state.merchant = merchantForDay(state.day);
   generateDailyOrders(state);
+  const notes = [];
+  if (rain && !storm) notes.push('Rain watered the fields overnight.');
+  if (storm) notes.push('A storm rolled through — the crops held, but did not grow.');
+  if (state.merchant) notes.push('The travelling merchant is in town — fish sell double today!');
+  if (notes.length > 0) say(state, notes.join(' '));
+  checkGoal(state);
+  saveGame(state);
 }
