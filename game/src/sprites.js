@@ -1,0 +1,255 @@
+// Sunnybrook Farm — the drawn world: the farmer and their tools, the
+// farmhouse, the market stall, the coop, trees and the pond. All art is
+// shapes on the canvas; no image files anywhere.
+
+import { PALETTE } from './config.js';
+
+export function drawFarmer(ctx, player, time) {
+  const { x, y, face, moving, walkPhase, swing, swingTool } = player;
+  const bob = moving ? Math.abs(Math.sin(walkPhase)) * 2 : Math.sin(time * 2) * 0.8;
+  ctx.save();
+  ctx.translate(x, y - bob);
+  // Shadow.
+  ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  ctx.beginPath();
+  ctx.ellipse(0, 8 + bob, 14, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Legs.
+  const step = moving ? Math.sin(walkPhase) * 4 : 0;
+  ctx.strokeStyle = '#4a3a28';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-4, -6); ctx.lineTo(-4 + step, 8);
+  ctx.moveTo(4, -6); ctx.lineTo(4 - step, 8);
+  ctx.stroke();
+  // Body: blue overalls over a cream shirt.
+  ctx.fillStyle = '#e8dcc0';
+  ctx.fillRect(-9, -22, 18, 12);
+  ctx.fillStyle = '#4a7fc0';
+  ctx.fillRect(-9, -14, 18, 10);
+  ctx.fillStyle = '#3a6aa8';
+  ctx.fillRect(-9, -14, 4, 10);
+  ctx.fillRect(5, -14, 4, 10);
+  // Arms: the front arm swings the tool.
+  const armAngle = swing > 0 ? -1.1 + (1 - swing) * 1.4 : -0.3;
+  ctx.strokeStyle = '#e8dcc0';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(face * 8, -18);
+  ctx.lineTo(face * 16, -18 + Math.sin(armAngle) * 10);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-face * 8, -18);
+  ctx.lineTo(-face * 14, -8);
+  ctx.stroke();
+  // Head and straw hat.
+  ctx.fillStyle = '#f2c9a0';
+  ctx.beginPath();
+  ctx.arc(0, -28, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#e8c86a';
+  ctx.beginPath();
+  ctx.ellipse(0, -32, 13, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#d8b45a';
+  ctx.beginPath();
+  ctx.arc(0, -34, 7, Math.PI, 0);
+  ctx.fill();
+  ctx.fillStyle = '#3a2a1a';
+  ctx.beginPath();
+  ctx.arc(face * 3, -29, 1.2, 0, Math.PI * 2);
+  ctx.arc(face * 3, -25, 1, 0, Math.PI * 2);
+  ctx.fill();
+  // The tool in hand.
+  drawToolInHand(ctx, swingTool || 'hoe', face, swing);
+  ctx.restore();
+}
+
+export function drawToolInHand(ctx, tool, face, swing) {
+  const lift = swing > 0 ? (1 - swing) * -14 : 0;
+  const hx = face * 18;
+  const hy = -14 + lift;
+  ctx.save();
+  ctx.translate(hx, hy);
+  ctx.rotate(face * (swing > 0 ? -0.9 + (1 - swing) * 1.8 : -0.5));
+  if (tool === 'hoe') {
+    ctx.strokeStyle = '#7a5230';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -16); ctx.stroke();
+    ctx.fillStyle = '#9aa0a8';
+    ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(9, -11); ctx.lineTo(7, -6); ctx.lineTo(0, -10); ctx.closePath(); ctx.fill();
+  } else if (tool === 'water') {
+    ctx.fillStyle = '#5fb3d9';
+    ctx.beginPath(); ctx.roundRect(-7, -8, 14, 12, 3); ctx.fill();
+    ctx.strokeStyle = '#3e8fb5';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(-7, -6); ctx.lineTo(-14, -12); ctx.stroke();
+    ctx.beginPath(); ctx.arc(-2, -10, 4, Math.PI, 0); ctx.stroke();
+  } else if (tool === 'plant') {
+    ctx.fillStyle = '#f2e2b8';
+    ctx.beginPath(); ctx.roundRect(-6, -6, 12, 10, 3); ctx.fill();
+    ctx.fillStyle = '#7ec850';
+    ctx.beginPath(); ctx.arc(-2, -8, 3, 0, Math.PI * 2); ctx.arc(3, -9, 3, 0, Math.PI * 2); ctx.fill();
+  } else {
+    // Harvest hands: a little woven basket.
+    ctx.fillStyle = '#b98a4a';
+    ctx.beginPath(); ctx.roundRect(-8, -4, 16, 10, 3); ctx.fill();
+    ctx.strokeStyle = '#8a5a34';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-6, -2); ctx.lineTo(6, -2); ctx.moveTo(-6, 2); ctx.lineTo(6, 2); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+export function drawFarmhouse(ctx, x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = 'rgba(0,0,0,0.15)';
+  ctx.beginPath(); ctx.ellipse(0, 46, 62, 10, 0, 0, Math.PI * 2); ctx.fill();
+  // Walls.
+  ctx.fillStyle = PALETTE.cream;
+  ctx.fillRect(-52, -6, 104, 52);
+  ctx.strokeStyle = PALETTE.wood;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(-52, -6, 104, 52);
+  // Roof.
+  ctx.fillStyle = PALETTE.roof;
+  ctx.beginPath();
+  ctx.moveTo(-60, -6); ctx.lineTo(0, -42); ctx.lineTo(60, -6); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#a84a30';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  // Chimney with a lazy smoke curl.
+  ctx.fillStyle = '#b08a6a';
+  ctx.fillRect(30, -38, 12, 22);
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.beginPath(); ctx.arc(36, -44, 5, 0, Math.PI * 2); ctx.arc(40, -52, 6, 0, Math.PI * 2); ctx.fill();
+  // Door and windows.
+  ctx.fillStyle = PALETTE.wood;
+  ctx.fillRect(-10, 12, 20, 34);
+  ctx.fillStyle = '#f2c230';
+  ctx.beginPath(); ctx.arc(6, 29, 2, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#bfe3f2';
+  ctx.fillRect(-42, 6, 18, 16);
+  ctx.fillRect(24, 6, 18, 16);
+  ctx.strokeStyle = PALETTE.wood;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(-42, 6, 18, 16);
+  ctx.strokeRect(24, 6, 18, 16);
+  // A sleep sign above the door: "Zzz".
+  ctx.fillStyle = '#5a4a3a';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Zzz', 0, -48);
+  ctx.restore();
+}
+
+export function drawMarketStall(ctx, x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = 'rgba(0,0,0,0.15)';
+  ctx.beginPath(); ctx.ellipse(0, 34, 58, 9, 0, 0, Math.PI * 2); ctx.fill();
+  // Counter.
+  ctx.fillStyle = PALETTE.woodLight;
+  ctx.fillRect(-48, 8, 96, 26);
+  ctx.strokeStyle = PALETTE.wood;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(-48, 8, 96, 26);
+  // Striped awning.
+  for (let i = 0; i < 6; i++) {
+    ctx.fillStyle = i % 2 === 0 ? '#e05a4e' : '#fff7e0';
+    ctx.fillRect(-54 + i * 18, -22, 18, 18);
+  }
+  ctx.strokeStyle = PALETTE.wood;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(-54, -22, 108, 18);
+  ctx.strokeStyle = PALETTE.wood;
+  ctx.beginPath(); ctx.moveTo(-54, -4); ctx.lineTo(-54, 8); ctx.moveTo(54, -4); ctx.lineTo(54, 8); ctx.stroke();
+  // Goods on the counter: a pumpkin, berries, a basket of corn.
+  ctx.fillStyle = '#e08a3c';
+  ctx.beginPath(); ctx.arc(-30, 2, 9, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#4a5fd0';
+  ctx.beginPath(); ctx.arc(0, 2, 4, 0, Math.PI * 2); ctx.arc(8, 4, 4, 0, Math.PI * 2); ctx.arc(-4, 5, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#f2c230';
+  ctx.beginPath(); ctx.arc(30, 2, 7, 0, Math.PI * 2); ctx.fill();
+  // Sign.
+  ctx.fillStyle = '#5a4a3a';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('MARKET', 0, -30);
+  ctx.restore();
+}
+
+export function drawCoop(ctx, x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = 'rgba(0,0,0,0.15)';
+  ctx.beginPath(); ctx.ellipse(0, 30, 46, 8, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#c98a4a';
+  ctx.fillRect(-36, -6, 72, 36);
+  ctx.strokeStyle = PALETTE.wood;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(-36, -6, 72, 36);
+  ctx.fillStyle = '#a85a3a';
+  ctx.beginPath();
+  ctx.moveTo(-42, -6); ctx.lineTo(0, -32); ctx.lineTo(42, -6); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#5a3a22';
+  ctx.beginPath(); ctx.arc(0, 14, 10, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#3a2a1a';
+  ctx.font = 'bold 12px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('COOP', 0, -38);
+  ctx.restore();
+}
+
+export function drawTree(ctx, x, y, season) {
+  const autumn = season === 'Autumn';
+  const winter = season === 'Winter';
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = 'rgba(0,0,0,0.15)';
+  ctx.beginPath(); ctx.ellipse(0, 4, 18, 6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#7a5230';
+  ctx.fillRect(-4, -14, 8, 18);
+  ctx.fillStyle = winter ? '#dfe8ee' : autumn ? '#e08a3c' : '#4da33a';
+  ctx.beginPath(); ctx.arc(0, -26, 17, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = winter ? '#eef3f6' : autumn ? '#f2a54a' : '#63b84a';
+  ctx.beginPath(); ctx.arc(-10, -18, 11, 0, Math.PI * 2); ctx.arc(10, -18, 11, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+export function drawPond(ctx, x, y, w, h, time) {
+  ctx.save();
+  ctx.fillStyle = PALETTE.water;
+  ctx.beginPath(); ctx.ellipse(x, y, w / 2, h / 2, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#8ec8e8';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 3; i++) {
+    const ph = time * 0.8 + i * 2.1;
+    ctx.beginPath();
+    ctx.ellipse(x + Math.sin(ph) * 8, y + (i - 1) * 12, 14 + Math.sin(ph) * 4, 3.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+export function drawSprinkler(ctx, x, y, time) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = '#8a8f96';
+  ctx.fillRect(-3, -14, 6, 16);
+  ctx.fillStyle = '#c9a227';
+  ctx.beginPath(); ctx.arc(0, -15, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(120,190,240,0.8)';
+  ctx.lineWidth = 2;
+  const a = time * 2;
+  for (let i = 0; i < 3; i++) {
+    const ang = a + (i * Math.PI * 2) / 3;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(ang) * 8, -15 + Math.sin(ang) * 4);
+    ctx.lineTo(Math.cos(ang) * 18, -10 + Math.sin(ang) * 10);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
