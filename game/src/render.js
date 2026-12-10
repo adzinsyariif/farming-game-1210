@@ -133,15 +133,18 @@ function drawTopBar(ctx, state) {
   // Coins.
   coinIcon(ctx, 520, 29, 13);
   text(ctx, `${state.coins}`, 540, 29, 26, PALETTE.ink, 'bold');
-  // Energy bar.
+  // Energy bar. The bar is short on purpose: the value is drawn in the
+  // clear gap between the bar and the Market button, never under it.
+  // (v2 drew the number at x=830, where a three-digit value ran into the
+  // Market button at x=852 and read as "10(".)
   text(ctx, 'Energy', 640, 20, 14, '#6a5138');
   ctx.fillStyle = '#e0d4b8';
-  roundRect(ctx, 640, 28, 180, 16, 8);
+  roundRect(ctx, 640, 28, 150, 16, 8);
   ctx.fill();
   ctx.fillStyle = state.energy > 30 ? '#7ec850' : '#e05a4e';
-  roundRect(ctx, 640, 28, Math.max(16, 180 * (state.energy / 100)), 16, 8);
+  roundRect(ctx, 640, 28, Math.max(16, 150 * (state.energy / 100)), 16, 8);
   ctx.fill();
-  text(ctx, `${state.energy}`, 830, 36, 15, PALETTE.ink, 'bold');
+  text(ctx, `${state.energy}`, 800, 36, 15, PALETTE.ink, 'bold');
   // Buttons on the right.
   const left = ordersLeft(state);
   const buttons = [
@@ -186,9 +189,11 @@ function drawInventoryBar(ctx, state) {
     regions.tools.push({ id: toolId, x, y: y + 10, w: 52, h: 44 });
     x += 58;
   }
-  // Seed picker: all eight crops in a row.
+  // Seed picker: all eight crops in a row, with a clear label like v1.
   regions.seeds = [];
   x += 6;
+  text(ctx, 'Seeds:', x, y + 32, 14, '#6a5138', 'bold');
+  x += 54;
   for (const cropId of CROP_ORDER) {
     const crop = CROPS[cropId];
     const picked = state.seedPick === cropId;
@@ -204,8 +209,10 @@ function drawInventoryBar(ctx, state) {
     regions.seeds.push({ id: cropId, x, y: y + 10, w: 70, h: 44 });
     x += 74;
   }
-  // Harvest: one small icon per crop with its count.
+  // Harvest: labelled like v1, one dot per crop with a bigger count.
   x += 8;
+  text(ctx, 'Harvest:', x, y + 32, 14, '#6a5138', 'bold');
+  x += 66;
   for (const cropId of CROP_ORDER) {
     const crop = CROPS[cropId];
     ctx.fillStyle = crop.fruit;
@@ -213,16 +220,16 @@ function drawInventoryBar(ctx, state) {
     ctx.strokeStyle = 'rgba(58,42,26,0.4)';
     ctx.lineWidth = 1;
     ctx.stroke();
-    text(ctx, `${state.harvest[cropId] || 0}`, x + 12, y + 44, 11, PALETTE.ink, 'bold', 'center');
-    x += 28;
+    text(ctx, `${state.harvest[cropId] || 0}`, x + 12, y + 44, 13, PALETTE.ink, 'bold', 'center');
+    x += 22;
   }
   // Animal produce: eggs, wool, milk.
-  x += 8;
+  x += 4;
   const produce = [['egg', state.eggs], ['wool', state.wool], ['milk', state.milk]];
   for (const [kind, n] of produce) {
-    produceIcon(ctx, kind, x + 10, y + 32);
-    text(ctx, `x${n}`, x + 22, y + 32, 13, PALETTE.ink, 'bold');
-    x += 64;
+    produceIcon(ctx, kind, x + 8, y + 32);
+    text(ctx, `x${n}`, x + 20, y + 32, 13, PALETTE.ink, 'bold');
+    x += 34;
   }
 }
 

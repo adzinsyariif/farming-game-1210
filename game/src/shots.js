@@ -62,10 +62,15 @@ export function applyShot(state, shot) {
     plantRow(state, 'main', 1, [['sunmelon', 2, true], ['goldcorn', 3, true], ['rubytom', 2, true], ['rubytom', 3, false], ['goldcorn', 3, true], ['sunmelon', 4, true], ['moonbean', 2, true], 'till', null, null, null, null]);
     plantRow(state, 'main', 2, [['rubytom', 2, false], ['goldcorn', 2, true], ['sunmelon', 1, false], ['goldcorn', 3, true], 'till', 'till', null, null, null, null, null, null]);
     state.sheep.push({ x: 120, y: 340, dx: 0, dy: 0, phase: 0, woolNights: 1, woolReady: false });
-    state.player.x = 950;
-    state.player.y = 200;
+    // Farmer in the pasture, left of the orders panel, tool raised:
+    // the panel (x 320..960) hides the middle of the frame, so the
+    // farmer must stand outside it for the shot to show all four elements.
+    state.player.x = 150;
+    state.player.y = 420;
     state.player.face = 1;
     state.tool = 'harvest';
+    state.player.swing = 0.6;
+    state.player.swingTool = 'harvest';
     state.ordersOpen = true;
   } else if (shot === 'market') {
     state.day = 12;
@@ -77,9 +82,16 @@ export function applyShot(state, shot) {
     plantRow(state, 'main', 1, [['sunmelon', 2, false], ['goldcorn', 2, true], ['rubytom', 3, true], ['sunmelon', 3, true], ['goldcorn', 3, true], 'till', null, null, null, null, null, null]);
     state.sheep.push({ x: 150, y: 380, dx: 0, dy: 0, phase: 2, woolNights: 2, woolReady: true });
     state.cows.push({ x: 190, y: 430, phase: 1, milkReady: true });
-    state.player.x = 950;
-    state.player.y = 300;
-    state.player.face = -1;
+    // Farmer in the pasture, left of the market panel, hoe raised:
+    // the panel (x 310..970, y 88..662) hides the middle of the frame.
+    // (The panel itself stays centred: the playtest clicks its tabs and
+    // rows at fixed coordinates, so moving it would break the tests.)
+    state.player.x = 110;
+    state.player.y = 440;
+    state.player.face = 1;
+    state.tool = 'hoe';
+    state.player.swing = 0.6;
+    state.player.swingTool = 'hoe';
     state.shopOpen = true;
     state.shopTab = 'sell';
   } else if (shot === 'animals') {
