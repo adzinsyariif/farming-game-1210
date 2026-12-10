@@ -22,39 +22,41 @@ const MIME = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
-  '.txt': 'text/plain; charset=utf-8',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.glb': 'model/gltf-binary',
 };
 
-createServer((request, response) => {
-  const url = new URL(request.url ?? '/', 'http://localhost');
-  let pathname;
+const server = createServer((req, res) => {
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  const rel = normalize(decodeURIComponent(url.pathname)).replace(/^[/\\]+/, '');
+  const file = resolve(join(root, rel));
+  if (!file.startsWith(root + sep) && file !== root) {
+    res.writeHead(403);
+    res.end('forbidden');
+    return;
+  }
+  const target = file === root ? join(root, 'index.html') : file;
+  let stat;
   try {
-    pathname = decodeURIComponent(url.pathname);
+    stat = statSync(target);
   } catch {
-    response.writeHead(400).end('bad request');
+    res.writeHead(404);
+    res.end('not found');
     return;
   }
-  if (pathname.endsWith('/')) pathname += 'index.html';
-  const file = resolve(join(root, normalize(pathname)));
-  if (file !== root && !file.startsWith(root + sep)) {
-    response.writeHead(403).end('forbidden');
+  if (!stat.isFile()) {
+    res.writeHead(404);
+    res.end('not found');
     return;
   }
-  let size;
-  try {
-    const stats = statSync(file);
-    if (!stats.isFile()) throw new Error('not a file');
-    size = stats.size;
-  } catch {
-    response.writeHead(404).end('not found');
-    return;
-  }
-  response.writeHead(200, {
-    'content-type': MIME[extname(file).toLowerCase()] ?? 'application/octet-stream',
-    'content-length': size,
-    'cache-control': 'no-store',
-  });
-  createReadStream(file).pipe(response);
-}).listen(port, '127.0.0.1', () => {
-  console.log(`game/ is on http://localhost:${port}`);
+  res.writeHead(200, { 'content-type': MIME[extname(target)] ?? 'application/octet-stream' });
+  createReadStream(target).pipe(res);
+});
+
+server.listen(port, () => {
+  console.log(`Sunnybrook Farm at http://localhost:${port}/`);
 });

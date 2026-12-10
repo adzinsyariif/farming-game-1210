@@ -1,8 +1,8 @@
 // Sunnybrook Farm — the drawn world: the farmer and their tools, the
-// farmhouse, the market stall, the coop, trees and the pond. All art is
-// shapes on the canvas; no image files anywhere.
+// farmhouse, the market stall, the coop, the pasture fence, trees and
+// the pond. All art is shapes on the canvas; no image files anywhere.
 
-import { PALETTE } from './config.js';
+import { PALETTE, PASTURE } from './config.js';
 
 export function drawFarmer(ctx, player, time) {
   const { x, y, face, moving, walkPhase, swing, swingTool } = player;
@@ -166,7 +166,7 @@ export function drawMarketStall(ctx, x, y) {
   ctx.strokeRect(-54, -22, 108, 18);
   ctx.strokeStyle = PALETTE.wood;
   ctx.beginPath(); ctx.moveTo(-54, -4); ctx.lineTo(-54, 8); ctx.moveTo(54, -4); ctx.lineTo(54, 8); ctx.stroke();
-  // Goods on the counter: a pumpkin, berries, a basket of corn.
+  // Goods on the counter: a pumpking, berries, a basket of corn.
   ctx.fillStyle = '#e08a3c';
   ctx.beginPath(); ctx.arc(-30, 2, 9, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#4a5fd0';
@@ -251,5 +251,94 @@ export function drawSprinkler(ctx, x, y, time) {
     ctx.lineTo(Math.cos(ang) * 18, -10 + Math.sin(ang) * 10);
     ctx.stroke();
   }
+  ctx.restore();
+}
+
+// The pasture fence: wooden rails around the sheep and cow yard, with a
+// gap at the bottom where the farmer walks in.
+export function drawPastureFence(ctx) {
+  const { x, y, w, h } = PASTURE;
+  ctx.save();
+  ctx.strokeStyle = PALETTE.woodLight;
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  // Top and sides, two rails each.
+  for (const ry of [y + 6, y + 22]) {
+    ctx.beginPath(); ctx.moveTo(x, ry); ctx.lineTo(x + w, ry); ctx.stroke();
+  }
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + h); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + w, y); ctx.lineTo(x + w, y + h); ctx.stroke();
+  // Bottom rail only on the left half: the right half is the gate.
+  ctx.beginPath(); ctx.moveTo(x, y + h - 6); ctx.lineTo(x + w / 2, y + h - 6); ctx.stroke();
+  // Fence posts.
+  ctx.fillStyle = PALETTE.wood;
+  for (const px of [x, x + w / 2, x + w]) {
+    for (const py of [y, y + h]) {
+      ctx.fillRect(px - 3, py - 6, 6, 14);
+    }
+  }
+  ctx.fillStyle = '#5a4a3a';
+  ctx.font = 'bold 12px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('PASTURE', x + w / 2, y - 8);
+  ctx.restore();
+}
+
+// The wooden farm sign by the path, so the farm has a name at a glance.
+export function drawFarmSign(ctx, x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = PALETTE.wood;
+  ctx.fillRect(-3, 0, 6, 26);
+  ctx.fillStyle = PALETTE.woodLight;
+  ctx.beginPath(); ctx.roundRect(-52, -22, 104, 26, 6); ctx.fill();
+  ctx.strokeStyle = PALETTE.wood;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.fillStyle = '#fff7e0';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('SUNNYBROOK FARM', 0, -5);
+  ctx.restore();
+}
+
+// The orders notice board beside the market stall, with today's count.
+export function drawNoticeBoard(ctx, x, y, left) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = PALETTE.wood;
+  ctx.fillRect(-3, 0, 6, 30);
+  ctx.fillRect(26, 0, 6, 30);
+  ctx.fillStyle = PALETTE.cream;
+  ctx.beginPath(); ctx.roundRect(-34, -30, 68, 36, 6); ctx.fill();
+  ctx.strokeStyle = PALETTE.wood;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.fillStyle = '#3a2a1a';
+  ctx.font = 'bold 12px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('ORDERS', 0, -18);
+  ctx.fillStyle = '#c65b3c';
+  ctx.font = 'bold 16px sans-serif';
+  ctx.fillText(`${left} left`, 0, 0);
+  ctx.restore();
+}
+
+// A butterfly drifting over the flower beds in warm seasons.
+export function drawButterfly(ctx, b, time) {
+  const flap = Math.sin(time * 14 + b.phase) * 0.6;
+  const bx = b.x + Math.sin(time * 0.7 + b.phase) * 26;
+  const by = b.y + Math.sin(time * 1.1 + b.phase * 2) * 12;
+  ctx.save();
+  ctx.translate(bx, by);
+  ctx.fillStyle = b.hue;
+  ctx.beginPath();
+  ctx.ellipse(-4, -flap * 3, 5, 3.5, -0.5 - flap * 0.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(4, -flap * 3, 5, 3.5, 0.5 + flap * 0.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#3a2a1a';
+  ctx.fillRect(-1, -3, 2, 6);
   ctx.restore();
 }

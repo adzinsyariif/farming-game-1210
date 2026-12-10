@@ -22,10 +22,12 @@ export function newGame() {
     coins: 50,
     energy: ENERGY_MAX,
     tool: 'hoe',
-    seedPick: 'goldcorn',
-    seeds: { goldcorn: 5, rubytom: 2, azureberry: 0 },
-    harvest: { goldcorn: 0, rubytom: 0, azureberry: 0 },
+    seedPick: 'springpea',
+    seeds: { springpea: 5, goldcorn: 3, rubytom: 1, sunmelon: 0, pumpking: 0, azureberry: 0, frostcarrot: 0, moonbean: 0 },
+    harvest: { springpea: 0, goldcorn: 0, rubytom: 0, sunmelon: 0, pumpking: 0, azureberry: 0, frostcarrot: 0, moonbean: 0 },
     eggs: 0,
+    wool: 0,
+    milk: 0,
     // Soil tiles: { tilled, watered, crop, points, sprinkler }
     soil: [],
     north: [],
@@ -34,17 +36,26 @@ export function newGame() {
     hens: 2,
     henSpots: [],
     eggsOnGround: [],
+    // Pasture animals: sheep grow wool back over two sleeps, cows give
+    // milk every morning. woolReady / milkReady say what is collectable.
+    sheep: [],
+    cows: [],
     shopOpen: false,
+    shopTab: 'seeds',
+    ordersOpen: false,
     calendarOpen: false,
     helpOpen: true,
     muted: false,
+    orders: [],
     toast: '',
     toastUntil: 0,
     now: 0,
     slept: false,
-    stats: { planted: 0, watered: 0, harvested: 0, sold: 0, earned: 0 },
+    floaters: [],
+    stats: { planted: 0, watered: 0, harvested: 0, sold: 0, earned: 0, ordersDone: 0, sheared: 0, milked: 0 },
     decor: [],
     particles: [],
+    butterflies: [],
     player: {
       x: 180, y: 430, face: 1, moving: false,
       swing: 0, swingTool: '', walkPhase: 0,
@@ -65,6 +76,11 @@ export function newGame() {
     { x: 1050, y: 300, dx: 0, dy: 0, phase: rng() * 6 },
     { x: 1120, y: 350, dx: 0, dy: 0, phase: rng() * 6 },
   ];
+  // Two butterflies for warm seasons, wandering the flower beds.
+  state.butterflies = [
+    { x: 300, y: 620, phase: rng() * 6, hue: '#f2a0c0' },
+    { x: 980, y: 610, phase: rng() * 6 + 2, hue: '#f2c230' },
+  ];
   // Fixed decorations so every load of the farm looks the same.
   state.decor = [
     { kind: 'tree', x: 210, y: 100 }, { kind: 'tree', x: 40, y: 190 },
@@ -74,6 +90,8 @@ export function newGame() {
     { kind: 'flower', x: 1040, y: 600 }, { kind: 'rock', x: 1150, y: 520 },
     { kind: 'rock', x: 90, y: 330 }, { kind: 'bush', x: 1230, y: 220 },
     { kind: 'bush', x: 70, y: 220 },
+    { kind: 'flower', x: 300, y: 480 }, { kind: 'flower', x: 940, y: 500 },
+    { kind: 'flower', x: 880, y: 640 }, { kind: 'rock', x: 700, y: 640 },
   ];
   return state;
 }
@@ -131,4 +149,9 @@ export function tileAt(state, col, row, field) {
 export function say(state, text, ms = 2200) {
   state.toast = text;
   state.toastUntil = state.now + ms;
+}
+
+// A little "+12c" that floats up from where the coins were earned.
+export function floatCoins(state, x, y, text) {
+  state.floaters.push({ x, y, text, life: 1.4 });
 }

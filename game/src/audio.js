@@ -72,6 +72,20 @@ export function playSound(name) {
       tone(760, 0.08, 'sine', 0.1);
       tone(950, 0.1, 'sine', 0.1, 0.06);
       break;
+    case 'shear':
+      tone(1200, 0.06, 'sawtooth', 0.05);
+      tone(1200, 0.06, 'sawtooth', 0.05, 0.09);
+      tone(1200, 0.06, 'sawtooth', 0.05, 0.18);
+      break;
+    case 'milk':
+      tone(330, 0.12, 'sine', 0.1);
+      tone(220, 0.16, 'sine', 0.1, 0.1);
+      break;
+    case 'order':
+      tone(784, 0.1, 'triangle', 0.12);
+      tone(988, 0.1, 'triangle', 0.12, 0.09);
+      tone(1175, 0.2, 'triangle', 0.12, 0.18);
+      break;
     case 'click':
       tone(700, 0.05, 'sine', 0.08);
       break;

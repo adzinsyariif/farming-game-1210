@@ -1,6 +1,6 @@
 // Sunnybrook Farm — clicks: HUD buttons, tool slots, seed picker, shop
-// rows, and using a tool on a soil tile. One function per click target
-// so the main loop stays a thin switchboard.
+// tabs and rows, the orders board, and using a tool on a soil tile.
+// One function per click target so the main loop stays a thin switchboard.
 
 import {
   FIELD_COLS, FIELD_ROWS, FIELD_X, FIELD_Y, NORTH_COLS, NORTH_ROWS,
@@ -8,7 +8,8 @@ import {
 } from './config.js';
 import { tileAt, say } from './state.js';
 import { harvest, plant, till, water } from './farm.js';
-import { buySeed, sellAll, sellEggs, buyUpgrade } from './shop.js';
+import { buySeed, sellCrop, sellProduce, buyUpgrade } from './shop.js';
+import { deliverOrder } from './orders.js';
 import { playSound } from './audio.js';
 import { regions } from './render.js';
 
@@ -75,6 +76,12 @@ export function useToolAhead(state) {
 }
 
 export function handleShopClick(state, x, y) {
+  for (const tab of regions.shopTabs) {
+    if (!inside(tab, x, y)) continue;
+    state.shopTab = tab.id;
+    playSound('click');
+    return true;
+  }
   for (const region of regions.shop) {
     if (!inside(region, x, y)) continue;
     const row = region.row;
@@ -82,17 +89,27 @@ export function handleShopClick(state, x, y) {
       if (buySeed(state, row.id, 1)) { playSound('coin'); say(state, `Bought 1 ${row.label}.`); }
       else playSound('error');
     } else if (row.kind === 'sell') {
-      const gain = sellAll(state, row.id);
+      const gain = sellCrop(state, row.id);
       if (gain > 0) { playSound('coin'); say(state, `Sold for ${gain}c.`); }
       else playSound('error');
-    } else if (row.kind === 'eggs') {
-      const gain = sellEggs(state);
-      if (gain > 0) { playSound('coin'); say(state, `Sold eggs for ${gain}c.`); }
+    } else if (row.kind === 'produce') {
+      const gain = sellProduce(state, row.id);
+      if (gain > 0) { playSound('coin'); say(state, `Sold for ${gain}c.`); }
       else playSound('error');
     } else if (row.kind === 'upgrade') {
       if (buyUpgrade(state, row.id)) { playSound('coin'); say(state, `${row.label} is yours.`); }
       else playSound('error');
     }
+    return true;
+  }
+  return false;
+}
+
+export function handleOrdersClick(state, x, y) {
+  for (const region of regions.orders) {
+    if (!inside(region, x, y)) continue;
+    if (deliverOrder(state, region.order.id)) playSound('order');
+    else playSound('error');
     return true;
   }
   return false;
@@ -105,14 +122,19 @@ export function handleClick(state, x, y) {
     state.shopOpen = false;
     return;
   }
+  if (state.ordersOpen) {
+    if (handleOrdersClick(state, x, y)) return;
+    state.ordersOpen = false;
+    return;
+  }
   if (state.calendarOpen) { state.calendarOpen = false; return; }
 
   for (const [id, r] of Object.entries(regions.buttons)) {
     if (inside(r, x, y)) {
-      if (id === 'shop') state.shopOpen = true;
-      if (id === 'calendar') state.calendarOpen = true;
+      if (id === 'shop') { state.shopOpen = true; state.ordersOpen = false; state.calendarOpen = false; }
+      if (id === 'orders') { state.ordersOpen = true; state.shopOpen = false; state.calendarOpen = false; }
+      if (id === 'calendar') { state.calendarOpen = true; state.shopOpen = false; state.ordersOpen = false; }
       if (id === 'sleep') state.wantSleep = true;
-      if (id === 'mute') { state.muted = !state.muted; }
       playSound('click');
       return;
     }

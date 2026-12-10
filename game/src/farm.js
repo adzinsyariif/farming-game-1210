@@ -1,8 +1,10 @@
 // Sunnybrook Farm — the soil: tilling, planting, watering, harvesting,
-// and what the night does to every watered crop.
+// and what the night does to every watered crop, every hen, every sheep
+// and every cow before the next morning's orders arrive.
 
-import { CROPS, COST, ENERGY_MAX } from './config.js';
+import { CROPS, COST, ENERGY_MAX, FIELD_COLS, FIELD_ROWS, NORTH_COLS, NORTH_ROWS } from './config.js';
 import { cropInSeason, isReady, say } from './state.js';
+import { generateDailyOrders } from './orders.js';
 
 export function spendEnergy(state, amount) {
   if (state.energy < amount) {
@@ -90,8 +92,8 @@ function growTile(state, tile) {
 
 function sprinklerWaters(state, tile, col, row, field) {
   const tiles = field === 'north' ? state.north : state.soil;
-  const cols = field === 'north' ? 6 : 12;
-  const rows = field === 'north' ? 3 : 6;
+  const cols = field === 'north' ? NORTH_COLS : FIELD_COLS;
+  const rows = field === 'north' ? NORTH_ROWS : FIELD_ROWS;
   for (let dr = -1; dr <= 1; dr++) {
     for (let dc = -1; dc <= 1; dc++) {
       const c = col + dc, r = row + dr;
@@ -102,21 +104,29 @@ function sprinklerWaters(state, tile, col, row, field) {
   }
 }
 
-// One night passes: sprinklers water first, watered crops grow, hens lay.
+// One night passes: sprinklers water first, watered crops grow, hens lay,
+// sheep grow their wool back, cows fill up with milk, and the board pins
+// up three fresh orders for the new day.
 export function sleepNight(state) {
   const waterField = (tiles, cols, rows, field) => {
     tiles.forEach((tile, i) => {
       if (tile.sprinkler) sprinklerWaters(state, tile, i % cols, Math.floor(i / cols), field);
     });
   };
-  waterField(state.soil, 12, 6, 'main');
-  if (state.northUnlocked) waterField(state.north, 6, 3, 'north');
+  waterField(state.soil, FIELD_COLS, FIELD_ROWS, 'main');
+  if (state.northUnlocked) waterField(state.north, NORTH_COLS, NORTH_ROWS, 'north');
   state.soil.forEach((t) => growTile(state, t));
   if (state.northUnlocked) state.north.forEach((t) => growTile(state, t));
   for (let i = 0; i < state.hens; i++) {
     state.eggsOnGround.push({ x: 1010 + i * 34, y: 420 + (i % 2) * 26 });
   }
+  for (const sheep of state.sheep) {
+    sheep.woolNights += 1;
+    if (sheep.woolNights >= 2) sheep.woolReady = true;
+  }
+  for (const cow of state.cows) cow.milkReady = true;
   state.day += 1;
   state.energy = ENERGY_MAX;
   state.slept = true;
+  generateDailyOrders(state);
 }

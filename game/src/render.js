@@ -6,20 +6,23 @@
 import {
   CROPS, CROP_ORDER, FIELD_COLS, FIELD_ROWS, FIELD_X, FIELD_Y,
   NORTH_COLS, NORTH_ROWS, NORTH_X, NORTH_Y, PALETTE, TILE,
-  TOOL_ORDER, TOOLS, UPGRADES, VIEW_W, VIEW_H,
+  TOOL_ORDER, TOOLS, VIEW_W, VIEW_H,
 } from './config.js';
 import { seasonOf, seasonDayOf } from './state.js';
 import { seasonLabel, dayLabel, calendarRows, seasonColor } from './calendar.js';
 import { drawCrop } from './crops.js';
 import { drawHen, drawEgg } from './animals.js';
+import { drawSheep, drawCow, livestockHint } from './livestock.js';
 import {
   drawFarmer, drawFarmhouse, drawMarketStall, drawCoop,
-  drawTree, drawPond, drawSprinkler,
+  drawTree, drawPond, drawSprinkler, drawPastureFence,
+  drawFarmSign, drawNoticeBoard, drawButterfly,
 } from './sprites.js';
-import { shopRows } from './shop.js';
+import { shopRows, SHOP_TABS, SHOP_TAB_LABELS, wantedLine } from './shop.js';
+import { orderItemName, orderHave, ordersLeft } from './orders.js';
 
 // Clickable regions from the last frame; main.js reads these after render.
-export const regions = { tools: [], seeds: [], shop: [], buttons: {}, tiles: [] };
+export const regions = { tools: [], seeds: [], shop: [], shopTabs: [], orders: [], buttons: {}, tiles: [] };
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -96,6 +99,24 @@ function seedIcon(ctx, cropId, x, y) {
   ctx.beginPath(); ctx.ellipse(x + 3, y - 6, 4, 2.5, -0.6, 0, Math.PI * 2); ctx.fill();
 }
 
+function produceIcon(ctx, kind, x, y) {
+  if (kind === 'egg') {
+    ctx.fillStyle = '#fff8e2';
+    ctx.beginPath(); ctx.ellipse(x, y, 6, 8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#d8cfae';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  } else if (kind === 'wool') {
+    ctx.fillStyle = '#f7f3e8';
+    ctx.beginPath(); ctx.arc(x - 3, y, 5, 0, Math.PI * 2); ctx.arc(x + 3, y, 5, 0, Math.PI * 2); ctx.arc(x, y - 4, 5, 0, Math.PI * 2); ctx.fill();
+  } else {
+    ctx.fillStyle = '#bfe3f2';
+    ctx.beginPath(); ctx.roundRect(x - 5, y - 8, 10, 16, 3); ctx.fill();
+    ctx.fillStyle = '#3e8fb5';
+    ctx.fillRect(x - 2, y - 11, 4, 4);
+  }
+}
+
 function drawTopBar(ctx, state) {
   ctx.fillStyle = PALETTE.hud;
   ctx.fillRect(0, 0, VIEW_W, 56);
@@ -122,15 +143,16 @@ function drawTopBar(ctx, state) {
   ctx.fill();
   text(ctx, `${state.energy}`, 830, 36, 15, PALETTE.ink, 'bold');
   // Buttons on the right.
+  const left = ordersLeft(state);
   const buttons = [
-    ['shop', 'Market (B)', 868, 100],
-    ['calendar', 'Calendar (C)', 976, 100],
-    ['sleep', 'Sleep (N)', 1084, 100],
-    ['mute', state.muted ? 'Muted (M)' : 'Sound (M)', 1192, 76],
+    ['shop', 'Market (B)', 852, 96],
+    ['orders', `Orders (O) · ${left}`, 952, 104],
+    ['calendar', 'Calendar (C)', 1060, 96],
+    ['sleep', 'Sleep (N)', 1160, 96],
   ];
   regions.buttons = {};
   for (const [id, label, x, w] of buttons) {
-    ctx.fillStyle = id === 'sleep' ? '#4a7fc0' : '#fff7e0';
+    ctx.fillStyle = id === 'sleep' ? '#4a7fc0' : id === 'orders' ? '#ffe9a8' : '#fff7e0';
     ctx.strokeStyle = PALETTE.wood;
     ctx.lineWidth = 2;
     roundRect(ctx, x, 10, w, 36, 10);
@@ -162,49 +184,53 @@ function drawInventoryBar(ctx, state) {
     text(ctx, tool.key, x + 8, y + 21, 12, '#8a6a10', 'bold');
     text(ctx, tool.short, x + 26, y + 32, 12, PALETTE.ink, 'bold', 'center');
     regions.tools.push({ id: toolId, x, y: y + 10, w: 52, h: 44 });
-    x += 60;
+    x += 58;
   }
-  // Seed picker.
+  // Seed picker: all eight crops in a row.
   regions.seeds = [];
-  text(ctx, 'Seeds:', x + 8, y + 32, 15, '#6a5138', 'bold');
-  x += 62;
+  x += 6;
   for (const cropId of CROP_ORDER) {
     const crop = CROPS[cropId];
     const picked = state.seedPick === cropId;
     ctx.fillStyle = picked ? '#d8ecff' : '#fffdf4';
     ctx.strokeStyle = picked ? '#4a7fc0' : '#c9b896';
     ctx.lineWidth = picked ? 3 : 2;
-    roundRect(ctx, x, y + 10, 96, 44, 9);
+    roundRect(ctx, x, y + 10, 70, 44, 9);
     ctx.fill();
     ctx.stroke();
-    seedIcon(ctx, cropId, x + 16, y + 32);
-    text(ctx, crop.name, x + 30, y + 24, 13, PALETTE.ink, 'bold');
-    text(ctx, `x${state.seeds[cropId] || 0}`, x + 30, y + 42, 13, '#6a5138');
-    regions.seeds.push({ id: cropId, x, y: y + 10, w: 96, h: 44 });
-    x += 104;
+    seedIcon(ctx, cropId, x + 13, y + 30);
+    text(ctx, crop.short, x + 26, y + 22, 10, PALETTE.ink, 'bold');
+    text(ctx, `x${state.seeds[cropId] || 0}`, x + 26, y + 40, 11, '#6a5138');
+    regions.seeds.push({ id: cropId, x, y: y + 10, w: 70, h: 44 });
+    x += 74;
   }
-  // Harvest and eggs.
-  x += 10;
-  text(ctx, 'Harvest:', x, y + 32, 15, '#6a5138', 'bold');
-  x += 74;
+  // Harvest: one small icon per crop with its count.
+  x += 8;
   for (const cropId of CROP_ORDER) {
-    seedIcon(ctx, cropId, x + 10, y + 32);
-    text(ctx, `x${state.harvest[cropId] || 0}`, x + 22, y + 32, 15, PALETTE.ink, 'bold');
-    x += 62;
+    const crop = CROPS[cropId];
+    ctx.fillStyle = crop.fruit;
+    ctx.beginPath(); ctx.arc(x + 12, y + 24, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(58,42,26,0.4)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    text(ctx, `${state.harvest[cropId] || 0}`, x + 12, y + 44, 11, PALETTE.ink, 'bold', 'center');
+    x += 28;
   }
-  ctx.fillStyle = '#fff8e2';
-  ctx.beginPath(); ctx.ellipse(x + 10, y + 32, 7, 9, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#d8cfae';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  text(ctx, `Eggs x${state.eggs}`, x + 24, y + 32, 15, PALETTE.ink, 'bold');
+  // Animal produce: eggs, wool, milk.
+  x += 8;
+  const produce = [['egg', state.eggs], ['wool', state.wool], ['milk', state.milk]];
+  for (const [kind, n] of produce) {
+    produceIcon(ctx, kind, x + 10, y + 32);
+    text(ctx, `x${n}`, x + 22, y + 32, 13, PALETTE.ink, 'bold');
+    x += 64;
+  }
 }
 
 function drawHelpLine(ctx, state) {
   if (!state.helpOpen) return;
   const lines = [
     'WASD / arrows: walk   ·   Click a tile: use tool   ·   Space: use tool ahead',
-    '1-4: tools   ·   Q: next seed   ·   B: market   ·   C: calendar   ·   N: sleep   ·   E: pick up eggs',
+    '1-4: tools   ·   Q: next seed   ·   B: market   ·   O: orders   ·   C: calendar   ·   N: sleep   ·   E: collect',
   ];
   ctx.fillStyle = 'rgba(58,42,26,0.88)';
   roundRect(ctx, 300, 64, 680, 52, 10);
@@ -222,12 +248,20 @@ function drawToast(ctx, state) {
   text(ctx, state.toast, VIEW_W / 2, VIEW_H - 107, 16, '#fff7e0', 'bold', 'center');
 }
 
+function drawFloaters(ctx, state) {
+  for (const f of state.floaters) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, f.life));
+    text(ctx, f.text, f.x, f.y, 17, '#3a6a10', 'bold', 'center');
+  }
+  ctx.globalAlpha = 1;
+}
+
 function drawShopPanel(ctx, state) {
   const rows = shopRows(state);
-  const panelW = 640;
-  const panelH = 66 + rows.length * 40;
+  const panelW = 660;
+  const panelH = 134 + rows.length * 40;
   const px = (VIEW_W - panelW) / 2;
-  const py = 96;
+  const py = 88;
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   ctx.fillStyle = PALETTE.hud;
@@ -236,12 +270,28 @@ function drawShopPanel(ctx, state) {
   ctx.strokeStyle = PALETTE.wood;
   ctx.lineWidth = 3;
   ctx.stroke();
-  text(ctx, 'Sunnybrook Market', px + 24, py + 30, 24, PALETTE.ink, 'bold');
-  coinIcon(ctx, px + panelW - 110, py + 30, 12);
-  text(ctx, `${state.coins}`, px + panelW - 92, py + 30, 22, PALETTE.ink, 'bold');
-  text(ctx, 'Click a row to buy or sell · B or Esc to close', px + 24, py + 56, 14, '#6a5138');
+  text(ctx, 'Sunnybrook Market', px + 24, py + 28, 24, PALETTE.ink, 'bold');
+  coinIcon(ctx, px + panelW - 110, py + 28, 12);
+  text(ctx, `${state.coins}`, px + panelW - 92, py + 28, 22, PALETTE.ink, 'bold');
+  text(ctx, wantedLine(state.day), px + 24, py + 54, 14, '#c65b3c', 'bold');
+  // Tabs.
+  regions.shopTabs = [];
+  let tx = px + 24;
+  for (const tab of SHOP_TABS) {
+    const active = state.shopTab === tab;
+    ctx.fillStyle = active ? '#4a7fc0' : '#fffdf4';
+    ctx.strokeStyle = active ? '#4a7fc0' : '#c9b896';
+    ctx.lineWidth = 2;
+    roundRect(ctx, tx, py + 66, 110, 30, 8);
+    ctx.fill();
+    ctx.stroke();
+    text(ctx, SHOP_TAB_LABELS[tab], tx + 55, py + 82, 14, active ? '#fff' : PALETTE.ink, 'bold', 'center');
+    regions.shopTabs.push({ id: tab, x: tx, y: py + 66, w: 110, h: 30 });
+    tx += 120;
+  }
+  text(ctx, 'Click a row to buy or sell · B or Esc to close', px + 24, py + panelH - 16, 13, '#6a5138');
   regions.shop = [];
-  let y = py + 70;
+  let y = py + 106;
   for (const row of rows) {
     ctx.fillStyle = '#fffdf4';
     roundRect(ctx, px + 14, y, panelW - 28, 34, 8);
@@ -251,7 +301,7 @@ function drawShopPanel(ctx, state) {
     ctx.stroke();
     text(ctx, row.label, px + 28, y + 11, 15, PALETTE.ink, 'bold');
     text(ctx, row.detail, px + 28, y + 25, 12, '#6a5138');
-    const action = row.kind === 'seed' ? 'Buy 1' : row.kind === 'sell' ? 'Sell all' : row.kind === 'eggs' ? 'Sell all' : 'Buy';
+    const action = row.kind === 'seed' ? 'Buy 1' : row.kind === 'sell' || row.kind === 'produce' ? 'Sell all' : 'Buy';
     ctx.fillStyle = '#4a7fc0';
     roundRect(ctx, px + panelW - 96, y + 4, 82, 26, 8);
     ctx.fill();
@@ -260,6 +310,55 @@ function drawShopPanel(ctx, state) {
     regions.shop.push({ row, x: px + 14, y, w: panelW - 28, h: 34 });
     y += 40;
   }
+}
+
+function drawOrdersPanel(ctx, state) {
+  const rows = state.orders;
+  const panelW = 640;
+  const panelH = 130 + rows.length * 66;
+  const px = (VIEW_W - panelW) / 2;
+  const py = 120;
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  ctx.fillStyle = PALETTE.hud;
+  roundRect(ctx, px, py, panelW, panelH, 14);
+  ctx.fill();
+  ctx.strokeStyle = PALETTE.wood;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  text(ctx, 'Orders Board — fresh every morning', px + 24, py + 30, 22, PALETTE.ink, 'bold');
+  coinIcon(ctx, px + panelW - 110, py + 30, 12);
+  text(ctx, `${state.coins}`, px + panelW - 92, py + 30, 22, PALETTE.ink, 'bold');
+  text(ctx, 'Fill an order from your harvest and produce — it pays 60% above market.', px + 24, py + 58, 14, '#6a5138');
+  regions.orders = [];
+  let y = py + 78;
+  for (const order of rows) {
+    const have = orderHave(state, order);
+    const done = order.done;
+    ctx.fillStyle = done ? '#e2f2d8' : '#fffdf4';
+    roundRect(ctx, px + 14, y, panelW - 28, 58, 10);
+    ctx.fill();
+    ctx.strokeStyle = done ? '#7ec850' : '#e0d4b8';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    if (order.kind === 'crop') seedIcon(ctx, order.item, px + 36, y + 30);
+    else produceIcon(ctx, order.item, px + 36, y + 30);
+    text(ctx, `${order.qty} × ${orderItemName(order)}`, px + 56, y + 18, 17, PALETTE.ink, 'bold');
+    text(ctx, `${order.folk} · ${order.line}`, px + 56, y + 40, 13, '#6a5138');
+    text(ctx, `have ${have}/${order.qty}`, px + panelW - 170, y + 18, 14, have >= order.qty ? '#3a6a10' : PALETTE.ink, 'bold', 'right');
+    text(ctx, `${order.reward}c`, px + panelW - 170, y + 40, 15, '#c65b3c', 'bold', 'right');
+    if (done) {
+      text(ctx, 'Done ✓', px + panelW - 60, y + 29, 15, '#3a6a10', 'bold', 'center');
+    } else {
+      ctx.fillStyle = have >= order.qty ? '#4a7fc0' : '#b8ac96';
+      roundRect(ctx, px + panelW - 104, y + 14, 88, 30, 8);
+      ctx.fill();
+      text(ctx, 'Deliver', px + panelW - 60, y + 30, 14, '#fff', 'bold', 'center');
+      regions.orders.push({ order, x: px + panelW - 104, y: y + 14, w: 88, h: 30 });
+    }
+    y += 66;
+  }
+  text(ctx, 'O or Esc to close', px + 24, py + panelH - 18, 14, '#6a5138');
 }
 
 function drawCalendarPanel(ctx, state) {
@@ -284,7 +383,8 @@ function drawCalendarPanel(ctx, state) {
     ctx.beginPath(); ctx.arc(px + 48, y + 28, 14, 0, Math.PI * 2); ctx.fill();
     text(ctx, row.season, px + 74, y + 20, 18, PALETTE.ink, 'bold');
     text(ctx, `Best: ${row.best}`, px + 74, y + 42, 13, '#6a5138');
-    if (row.current) text(ctx, `You are here · day ${row.dayInSeason}/10`, px + pw - 40, y + 28, 14, PALETTE.ink, 'bold', 'right');
+    text(ctx, `Peak price: ${row.peak}`, px + pw - 40, y + 20, 13, '#c65b3c', 'bold', 'right');
+    if (row.current) text(ctx, `You are here · day ${row.dayInSeason}/10`, px + pw - 40, y + 42, 14, PALETTE.ink, 'bold', 'right');
     y += 66;
   }
   text(ctx, 'C or Esc to close', px + 24, py + ph - 22, 14, '#6a5138');
@@ -299,6 +399,12 @@ export function drawWorld(ctx, state, time, hoverTile, mouse) {
     for (let gx = 0; gx < 27; gx++) {
       if ((gx + gy) % 2 === 0) ctx.fillRect(gx * 48, gy * 48, 48, 48);
     }
+  }
+  // Drifting cloud shadows.
+  ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  for (let i = 0; i < 3; i++) {
+    const cx = ((time * 9 + i * 430) % 1500) - 110;
+    ctx.beginPath(); ctx.ellipse(cx, 150 + i * 170, 150, 44, 0, 0, Math.PI * 2); ctx.fill();
   }
   // Dirt path from the farmhouse to the field and the market.
   ctx.fillStyle = PALETTE.path;
@@ -317,8 +423,11 @@ export function drawWorld(ctx, state, time, hoverTile, mouse) {
   // Buildings and nature.
   drawFarmhouse(ctx, 110, 120);
   drawMarketStall(ctx, 1130, 130);
+  drawNoticeBoard(ctx, 1010, 128, ordersLeft(state));
   drawCoop(ctx, 1100, 330);
   drawPond(ctx, 1100, 590, 150, 66, time);
+  drawPastureFence(ctx);
+  drawFarmSign(ctx, 210, 195);
   for (const d of state.decor) {
     if (d.kind === 'tree') drawTree(ctx, d.x, d.y, season);
     else if (d.kind === 'flower') {
@@ -333,6 +442,10 @@ export function drawWorld(ctx, state, time, hoverTile, mouse) {
       ctx.fillStyle = '#5a8f3a';
       ctx.beginPath(); ctx.arc(d.x, d.y, 9, 0, Math.PI * 2); ctx.fill();
     }
+  }
+  // Butterflies in warm seasons.
+  if (season === 'Spring' || season === 'Summer') {
+    for (const b of state.butterflies) drawButterfly(ctx, b, time);
   }
 
   // Fields.
@@ -352,9 +465,11 @@ export function drawWorld(ctx, state, time, hoverTile, mouse) {
   ctx.fill();
   drawField(ctx, state, state.soil, FIELD_COLS, FIELD_ROWS, FIELD_X, FIELD_Y, time, hoverTile);
 
-  // Eggs and hens.
+  // Eggs, hens, sheep and cows.
   for (const egg of state.eggsOnGround) drawEgg(ctx, egg.x, egg.y);
   for (const hen of state.henSpots) drawHen(ctx, hen, time);
+  for (const sheep of state.sheep) drawSheep(ctx, sheep, time);
+  for (const cow of state.cows) drawCow(ctx, cow, time);
 
   // Watering particles.
   for (const p of state.particles) {
@@ -364,6 +479,16 @@ export function drawWorld(ctx, state, time, hoverTile, mouse) {
 
   drawFarmer(ctx, state.player, time);
 
+  // Winter snow: soft flakes drifting down over the farm.
+  if (season === 'Winter') {
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let i = 0; i < 36; i++) {
+      const fx = (i * 137 + time * 7) % 1280;
+      const fy = 56 + ((time * 14 + i * 97) % 600);
+      ctx.beginPath(); ctx.arc(fx, fy, 2.2, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
   // Sleep prompt near the farmhouse door.
   const p = state.player;
   if (Math.abs(p.x - 110) < 80 && Math.abs(p.y - 130) < 80) {
@@ -372,12 +497,22 @@ export function drawWorld(ctx, state, time, hoverTile, mouse) {
     ctx.fill();
     text(ctx, 'Press N to sleep', 155, 186, 14, '#fff7e0', 'bold', 'center');
   }
+  // Livestock hint near the player.
+  const hint = livestockHint(state);
+  if (hint) {
+    ctx.fillStyle = 'rgba(58,42,26,0.9)';
+    roundRect(ctx, p.x - 110, p.y - 66, 220, 28, 8);
+    ctx.fill();
+    text(ctx, hint, p.x, p.y - 51, 13, '#fff7e0', 'bold', 'center');
+  }
 
+  drawFloaters(ctx, state);
   drawTopBar(ctx, state);
   drawInventoryBar(ctx, state);
   drawHelpLine(ctx, state);
   drawToast(ctx, state);
   if (state.shopOpen) drawShopPanel(ctx, state);
+  if (state.ordersOpen) drawOrdersPanel(ctx, state);
   if (state.calendarOpen) drawCalendarPanel(ctx, state);
   void mouse;
 }

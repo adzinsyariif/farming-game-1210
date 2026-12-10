@@ -1,9 +1,10 @@
-// Sunnybrook Farm — screenshot staging: ?shot=cover|water|shop|season
+// Sunnybrook Farm — screenshot staging: ?shot=cover|orders|market|animals
 // grows a rich, complete farm in code so every screenshot shows the game
 // at its best, never an empty field. These presets only run when the
 // page is opened with a shot query; normal play always starts on Day 1.
 
 import { tileAt } from './state.js';
+import { generateDailyOrders } from './orders.js';
 
 function setTile(state, field, col, row, patch) {
   const tile = tileAt(state, col, row, field);
@@ -21,80 +22,98 @@ function plantRow(state, field, row, plan) {
   });
 }
 
-function stockUp(state, coins, seeds, harvest, eggs) {
+function stockUp(state, coins, seeds, harvest, eggs, wool, milk) {
   state.coins = coins;
   Object.assign(state.seeds, seeds);
   Object.assign(state.harvest, harvest);
   state.eggs = eggs;
+  state.wool = wool || 0;
+  state.milk = milk || 0;
 }
 
 export function applyShot(state, shot) {
   state.helpOpen = false;
   if (shot === 'cover') {
     state.day = 6;
-    stockUp(state, 128, { goldcorn: 8, rubytom: 5, azureberry: 2 }, { goldcorn: 4, rubytom: 2, azureberry: 0 }, 3);
-    plantRow(state, 'main', 0, [['goldcorn', 3, true], ['goldcorn', 3, true], ['goldcorn', 2, true], ['rubytom', 3, true], ['rubytom', 2, false], ['rubytom', 1, true], ['azureberry', 2, true], ['azureberry', 1, false], 'till', 'till', null, null]);
-    plantRow(state, 'main', 1, [['goldcorn', 2, true], ['goldcorn', 3, false], ['goldcorn', 1, true], ['rubytom', 4, true], ['rubytom', 3, true], ['rubytom', 2, true], ['azureberry', 3, true], ['azureberry', 2, false], ['goldcorn', 0, true], 'till', null, null]);
-    plantRow(state, 'main', 2, [['rubytom', 3, true], ['rubytom', 2, true], ['goldcorn', 3, true], ['goldcorn', 2, false], ['azureberry', 4, true], ['azureberry', 3, true], 'till', 'till', null, null, null, null]);
-    plantRow(state, 'main', 3, ['till', 'till', ['goldcorn', 1, true], ['goldcorn', 0, false], ['rubytom', 1, true], 'till', null, null, null, null, null, null]);
+    stockUp(state, 128,
+      { springpea: 6, goldcorn: 8, sunmelon: 2, rubytom: 5, pumpking: 1, azureberry: 2, frostcarrot: 0, moonbean: 1 },
+      { springpea: 3, goldcorn: 4, rubytom: 2, sunmelon: 0, pumpking: 0, azureberry: 0, frostcarrot: 0, moonbean: 0 },
+      3, 1, 0);
+    plantRow(state, 'main', 0, [['springpea', 2, true], ['springpea', 1, true], ['goldcorn', 3, true], ['goldcorn', 2, true], ['sunmelon', 2, true], ['rubytom', 3, true], ['rubytom', 2, false], ['moonbean', 2, true], ['goldcorn', 1, false], 'till', null, null]);
+    plantRow(state, 'main', 1, [['goldcorn', 2, true], ['goldcorn', 3, false], ['springpea', 2, true], ['rubytom', 4, true], ['rubytom', 3, true], ['sunmelon', 3, true], ['goldcorn', 3, true], ['moonbean', 1, false], ['springpea', 0, true], 'till', null, null]);
+    plantRow(state, 'main', 2, [['rubytom', 3, true], ['goldcorn', 3, true], ['goldcorn', 2, false], ['springpea', 2, true], ['rubytom', 2, true], ['sunmelon', 1, true], 'till', 'till', null, null, null, null]);
+    plantRow(state, 'main', 3, ['till', 'till', ['goldcorn', 1, true], ['springpea', 0, false], ['rubytom', 1, true], 'till', null, null, null, null, null, null]);
+    state.sheep.push({ x: 150, y: 380, dx: 0, dy: 0, phase: 1, woolNights: 2, woolReady: true });
+    state.cows.push({ x: 190, y: 430, phase: 0, milkReady: true });
+    state.eggsOnGround = [{ x: 1010, y: 420 }, { x: 1044, y: 446 }];
     state.player.x = 560;
     state.player.y = 330;
     state.player.face = 1;
     state.tool = 'hoe';
     state.player.swing = 0.6;
     state.player.swingTool = 'hoe';
-    return;
-  }
-  if (shot === 'water') {
-    state.day = 8;
-    stockUp(state, 86, { goldcorn: 6, rubytom: 4, azureberry: 1 }, { goldcorn: 2, rubytom: 1, azureberry: 0 }, 1);
-    plantRow(state, 'main', 0, [['goldcorn', 2, false], ['goldcorn', 2, false], ['goldcorn', 1, false], ['rubytom', 2, false], ['rubytom', 3, true], ['rubytom', 2, true], ['azureberry', 2, false], 'till', null, null, null, null]);
-    plantRow(state, 'main', 1, [['goldcorn', 3, true], ['goldcorn', 2, true], ['rubytom', 3, false], ['rubytom', 2, false], ['azureberry', 3, true], ['azureberry', 2, false], ['goldcorn', 1, false], 'till', null, null, null, null]);
-    plantRow(state, 'main', 2, [['rubytom', 2, false], ['goldcorn', 2, true], ['goldcorn', 1, false], ['azureberry', 2, false], 'till', 'till', null, null, null, null, null, null]);
-    state.player.x = 470;
-    state.player.y = 300;
-    state.player.face = 1;
-    state.tool = 'water';
-    state.player.swing = 0.7;
-    state.player.swingTool = 'water';
-    // Fresh water droplets hanging over the dry row, frozen mid-splash
-    // for the screenshot: they do not fall while the shot is staged.
-    for (let i = 0; i < 14; i++) {
-      state.particles.push({ x: 440 + i * 10, y: 236 + (i % 3) * 10, vx: 0, vy: 0, life: 10 });
-    }
-    return;
-  }
-  if (shot === 'shop') {
+  } else if (shot === 'orders') {
     state.day = 9;
-    stockUp(state, 214, { goldcorn: 4, rubytom: 3, azureberry: 2 }, { goldcorn: 7, rubytom: 4, azureberry: 2 }, 5);
-    plantRow(state, 'main', 0, [['goldcorn', 3, true], ['goldcorn', 2, true], ['rubytom', 3, true], ['rubytom', 4, true], ['azureberry', 3, true], ['azureberry', 2, false], 'till', 'till', null, null, null, null]);
-    plantRow(state, 'main', 1, [['goldcorn', 2, false], ['rubytom', 2, true], ['rubytom', 3, true], ['azureberry', 4, true], ['goldcorn', 3, true], 'till', null, null, null, null, null, null]);
+    stockUp(state, 186,
+      { springpea: 4, goldcorn: 6, sunmelon: 3, rubytom: 4, pumpking: 2, azureberry: 1, frostcarrot: 0, moonbean: 1 },
+      { springpea: 2, goldcorn: 5, sunmelon: 2, rubytom: 3, pumpking: 0, azureberry: 0, frostcarrot: 0, moonbean: 0 },
+      4, 2, 1);
+    plantRow(state, 'main', 0, [['goldcorn', 3, true], ['goldcorn', 2, true], ['sunmelon', 3, true], ['sunmelon', 2, false], ['rubytom', 3, true], ['rubytom', 4, true], ['goldcorn', 2, true], 'till', null, null, null, null]);
+    plantRow(state, 'main', 1, [['sunmelon', 2, true], ['goldcorn', 3, true], ['rubytom', 2, true], ['rubytom', 3, false], ['goldcorn', 3, true], ['sunmelon', 4, true], ['moonbean', 2, true], 'till', null, null, null, null]);
+    plantRow(state, 'main', 2, [['rubytom', 2, false], ['goldcorn', 2, true], ['sunmelon', 1, false], ['goldcorn', 3, true], 'till', 'till', null, null, null, null, null, null]);
+    state.sheep.push({ x: 120, y: 340, dx: 0, dy: 0, phase: 0, woolNights: 1, woolReady: false });
+    state.player.x = 950;
+    state.player.y = 200;
+    state.player.face = 1;
+    state.tool = 'harvest';
+    state.ordersOpen = true;
+  } else if (shot === 'market') {
+    state.day = 12;
+    stockUp(state, 214,
+      { springpea: 2, goldcorn: 4, sunmelon: 3, rubytom: 3, pumpking: 2, azureberry: 2, frostcarrot: 0, moonbean: 1 },
+      { springpea: 1, goldcorn: 7, sunmelon: 4, rubytom: 4, pumpking: 1, azureberry: 2, frostcarrot: 0, moonbean: 0 },
+      5, 3, 2);
+    plantRow(state, 'main', 0, [['goldcorn', 3, true], ['goldcorn', 2, true], ['sunmelon', 4, true], ['sunmelon', 3, true], ['rubytom', 3, true], ['rubytom', 4, true], ['goldcorn', 3, true], 'till', null, null, null, null]);
+    plantRow(state, 'main', 1, [['sunmelon', 2, false], ['goldcorn', 2, true], ['rubytom', 3, true], ['sunmelon', 3, true], ['goldcorn', 3, true], 'till', null, null, null, null, null, null]);
+    state.sheep.push({ x: 150, y: 380, dx: 0, dy: 0, phase: 2, woolNights: 2, woolReady: true });
+    state.cows.push({ x: 190, y: 430, phase: 1, milkReady: true });
     state.player.x = 950;
     state.player.y = 300;
     state.player.face = -1;
     state.shopOpen = true;
-    return;
-  }
-  if (shot === 'season') {
-    state.day = 24;
+    state.shopTab = 'sell';
+  } else if (shot === 'animals') {
+    state.day = 34;
     state.northUnlocked = true;
     state.sprinklers = 0;
-    stockUp(state, 342, { goldcorn: 3, rubytom: 6, azureberry: 4 }, { goldcorn: 5, rubytom: 6, azureberry: 3 }, 6);
-    plantRow(state, 'north', 0, [['azureberry', 4, true], ['azureberry', 3, true], ['rubytom', 3, true], ['rubytom', 4, true], ['azureberry', 2, true], ['azureberry', 5, true]]);
-    plantRow(state, 'north', 1, [['azureberry', 3, true], ['rubytom', 2, true], ['rubytom', 3, false], ['azureberry', 4, true], ['azureberry', 3, true], 'till']);
-    plantRow(state, 'main', 0, [['rubytom', 4, true], ['rubytom', 3, true], ['azureberry', 5, true], ['azureberry', 4, true], ['rubytom', 2, false], ['goldcorn', 3, true], 'till', 'till', null, null, null, null]);
-    plantRow(state, 'main', 1, [['azureberry', 3, true], ['azureberry', 2, true], ['rubytom', 4, true], ['rubytom', 3, true], ['azureberry', 5, true], ['goldcorn', 2, true], ['rubytom', 1, false], 'till', null, null, null, null]);
-    plantRow(state, 'main', 2, [['rubytom', 3, false], ['azureberry', 4, true], ['azureberry', 3, true], ['rubytom', 2, true], 'till', null, null, null, null, null, null, null]);
+    stockUp(state, 342,
+      { springpea: 1, goldcorn: 3, sunmelon: 1, rubytom: 2, pumpking: 6, azureberry: 4, frostcarrot: 5, moonbean: 1 },
+      { springpea: 0, goldcorn: 2, sunmelon: 0, rubytom: 1, pumpking: 5, azureberry: 6, frostcarrot: 3, moonbean: 0 },
+      6, 4, 2);
+    plantRow(state, 'north', 0, [['azureberry', 4, true], ['azureberry', 3, true], ['frostcarrot', 3, true], ['frostcarrot', 2, true], ['azureberry', 5, true], ['azureberry', 2, true]]);
+    plantRow(state, 'north', 1, [['frostcarrot', 3, true], ['azureberry', 2, true], ['frostcarrot', 2, false], ['azureberry', 4, true], ['azureberry', 3, true], 'till']);
+    plantRow(state, 'main', 0, [['pumpking', 4, true], ['azureberry', 3, true], ['frostcarrot', 3, true], ['azureberry', 4, true], ['pumpking', 2, false], ['frostcarrot', 3, true], 'till', 'till', null, null, null, null]);
+    plantRow(state, 'main', 1, [['azureberry', 3, true], ['frostcarrot', 2, true], ['pumpking', 4, true], ['azureberry', 3, true], ['frostcarrot', 3, true], ['pumpking', 2, true], ['azureberry', 1, false], 'till', null, null, null, null]);
+    plantRow(state, 'main', 2, [['frostcarrot', 3, false], ['azureberry', 4, true], ['azureberry', 3, true], ['pumpking', 2, true], 'till', null, null, null, null, null, null, null]);
     setTile(state, 'main', 9, 0, { tilled: true, crop: null, sprinkler: true });
     state.eggsOnGround = [{ x: 1010, y: 420 }, { x: 1044, y: 446 }, { x: 1078, y: 420 }];
     state.hens = 3;
     state.henSpots.push({ x: 1150, y: 320, dx: 0, dy: 0, phase: 1 });
-    state.player.x = 620;
-    state.player.y = 340;
+    state.sheep.push(
+      { x: 90, y: 330, dx: 0, dy: 0, phase: 0, woolNights: 2, woolReady: true },
+      { x: 150, y: 380, dx: 0, dy: 0, phase: 1, woolNights: 2, woolReady: true },
+      { x: 200, y: 320, dx: 0, dy: 0, phase: 2, woolNights: 1, woolReady: false },
+    );
+    state.cows.push({ x: 190, y: 430, phase: 0, milkReady: true });
+    state.player.x = 320;
+    state.player.y = 520;
     state.player.face = -1;
     state.tool = 'harvest';
     state.player.swing = 0.5;
     state.player.swingTool = 'harvest';
+  } else {
     return;
   }
+  // The staged day gets its own orders, so the board matches the morning.
+  generateDailyOrders(state);
 }

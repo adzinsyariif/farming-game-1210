@@ -9,6 +9,8 @@ import { drawWorld } from './render.js';
 import { handleClick, useToolAhead, tileFromPoint } from './ui.js';
 import { sleepNight, placeSprinkler } from './farm.js';
 import { collectEggs, tickHens } from './animals.js';
+import { collectLivestock, tickLivestock } from './livestock.js';
+import { generateDailyOrders } from './orders.js';
 import { ensureAudio, playSound, setMuted } from './audio.js';
 import { applyShot } from './shots.js';
 
@@ -18,10 +20,11 @@ canvas.width = VIEW_W;
 canvas.height = VIEW_H;
 
 const state = newGame();
+generateDailyOrders(state);
 const input = makeInput();
 attachInput(input, canvas);
 
-// Screenshot staging: ?shot=cover|water|shop|season grows a full farm.
+// Screenshot staging: ?shot=cover|orders|market|animals grows a full farm.
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
 if (shot) applyShot(state, shot);
@@ -59,22 +62,32 @@ function handleKeys() {
   }
   if (consumePress(input, 'b')) {
     state.shopOpen = !state.shopOpen;
+    state.ordersOpen = false;
+    state.calendarOpen = false;
+  }
+  if (consumePress(input, 'o')) {
+    state.ordersOpen = !state.ordersOpen;
+    state.shopOpen = false;
     state.calendarOpen = false;
   }
   if (consumePress(input, 'c')) {
     state.calendarOpen = !state.calendarOpen;
     state.shopOpen = false;
+    state.ordersOpen = false;
   }
   if (consumePress(input, 'h')) state.helpOpen = !state.helpOpen;
   if (consumePress(input, 'm')) { state.muted = !state.muted; setMuted(state.muted); }
   if (consumePress(input, 'n')) doSleep();
   if (consumePress(input, 'e')) {
     const got = collectEggs(state);
-    if (got > 0) { playSound('egg'); say(state, `Collected ${got} egg${got > 1 ? 's' : ''}.`); }
-    else if (Math.abs(state.player.x - 110) < 80 && Math.abs(state.player.y - 130) < 80) doSleep();
+    if (got > 0) { playSound('egg'); say(state, `Collected ${got} egg${got > 1 ? 's' : ''}.`); return; }
+    const produce = collectLivestock(state);
+    if (produce === 'wool') { playSound('shear'); say(state, 'Sheared a sheep — +1 wool.'); return; }
+    if (produce === 'milk') { playSound('milk'); say(state, 'Milked the cow — +1 milk.'); return; }
+    if (Math.abs(state.player.x - 110) < 80 && Math.abs(state.player.y - 130) < 80) doSleep();
   }
   if (consumePress(input, ' ')) useToolAhead(state);
-  if (consumePress(input, 'Escape')) { state.shopOpen = false; state.calendarOpen = false; }
+  if (consumePress(input, 'Escape')) { state.shopOpen = false; state.ordersOpen = false; state.calendarOpen = false; }
 }
 
 function frame(now) {
@@ -93,17 +106,23 @@ function frame(now) {
   if (input.keys.has('s') || input.keys.has('ArrowDown')) dy += 1;
   if (input.keys.has('a') || input.keys.has('ArrowLeft')) dx -= 1;
   if (input.keys.has('d') || input.keys.has('ArrowRight')) dx += 1;
-  if (!state.shopOpen && !state.calendarOpen) movePlayer(state.player, dx, dy, dt);
+  if (!state.shopOpen && !state.ordersOpen && !state.calendarOpen) movePlayer(state.player, dx, dy, dt);
   tickSwing(state.player, dt);
   tickHens(state, dt, time);
+  tickLivestock(state, dt, time);
 
-  // Water droplets fall and fade.
+  // Water droplets fall and fade; coin notes float up and fade.
   for (const p of state.particles) {
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     p.life -= dt * 1.4;
   }
   state.particles = state.particles.filter((p) => p.life > 0);
+  for (const f of state.floaters) {
+    f.y -= 26 * dt;
+    f.life -= dt;
+  }
+  state.floaters = state.floaters.filter((f) => f.life > 0);
 
   // Clicks.
   const click = consumeClick(input);

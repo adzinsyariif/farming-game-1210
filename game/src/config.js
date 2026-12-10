@@ -1,6 +1,6 @@
 // Sunnybrook Farm — tuning and content tables.
-// Every number the game balances on lives here so the other files stay about
-// behaviour, not magic constants. Crop and season names are original.
+// Every number the game balances on lives here so the other files stay
+// about behaviour, not magic constants. Crop and animal names are original.
 
 export const TILE = 48;
 export const FIELD_COLS = 12;
@@ -15,79 +15,120 @@ export const NORTH_Y = 64;
 export const VIEW_W = 1280;
 export const VIEW_H = 720;
 
+// Pasture fence bounds for the sheep and cows (bottom-left of the farm).
+export const PASTURE = { x: 44, y: 286, w: 204, h: 176 };
+
 export const ENERGY_MAX = 100;
-export const COST = { till: 4, plant: 2, water: 2, harvest: 2, place: 3 };
+export const COST = { till: 4, plant: 2, water: 2, harvest: 2, place: 3, shear: 4, milk: 2 };
 
 // One season lasts this many days; the year cycles Spring, Summer, Autumn, Winter.
 export const SEASON_LENGTH = 10;
 export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 
 // Crops: points are growth points; a watered tile gains 1 point a night,
-// plus 1 more when the crop is in one of its seasons.
+// plus 1 more when the crop is in one of its seasons. peak names the
+// season where the crop fetches its best price at market.
 export const CROPS = {
+  springpea: {
+    id: 'springpea', short: 'Pea', name: 'Springpea',
+    seedPrice: 4, sellPrice: 11, points: 2,
+    seasons: ['Spring'], peak: 'Spring',
+    sprout: '#8fd45a', leaf: '#4da33a', fruit: '#a8e05a', shape: 'pod',
+    blurb: 'Quick spring pods. In and out in a night or two.',
+  },
   goldcorn: {
-    id: 'goldcorn',
-    name: 'Goldcorn',
-    seedPrice: 5,
-    sellPrice: 14,
-    points: 3,
-    seasons: ['Spring', 'Summer'],
-    sprout: '#7ec850',
-    leaf: '#4da33a',
-    fruit: '#f2c230',
+    id: 'goldcorn', short: 'Corn', name: 'Goldcorn',
+    seedPrice: 5, sellPrice: 14, points: 3,
+    seasons: ['Spring', 'Summer'], peak: 'Summer',
+    sprout: '#7ec850', leaf: '#4da33a', fruit: '#f2c230', shape: 'kernels',
     blurb: 'Fast and sunny. Grows best in Spring and Summer.',
   },
+  sunmelon: {
+    id: 'sunmelon', short: 'Melon', name: 'Sunmelon',
+    seedPrice: 18, sellPrice: 48, points: 5,
+    seasons: ['Summer'], peak: 'Summer',
+    sprout: '#6fbf5a', leaf: '#2f7d32', fruit: '#ff9a3c', shape: 'melon',
+    blurb: 'A heavy summer melon. Slow, but the market loves it.',
+  },
   rubytom: {
-    id: 'rubytom',
-    name: 'Rubytom',
-    seedPrice: 12,
-    sellPrice: 30,
-    points: 4,
-    seasons: ['Summer', 'Autumn'],
-    sprout: '#6fbf5a',
-    leaf: '#3e8f3a',
-    fruit: '#e0453a',
+    id: 'rubytom', short: 'Tomato', name: 'Rubytom',
+    seedPrice: 12, sellPrice: 30, points: 4,
+    seasons: ['Summer', 'Autumn'], peak: 'Autumn',
+    sprout: '#6fbf5a', leaf: '#3e8f3a', fruit: '#e0453a', shape: 'round',
     blurb: 'Plump red fruit. Loves Summer and Autumn sun.',
   },
+  pumpking: {
+    id: 'pumpking', short: 'Pumpkin', name: 'Pumpking',
+    seedPrice: 16, sellPrice: 42, points: 5,
+    seasons: ['Autumn'], peak: 'Autumn',
+    sprout: '#7ab85a', leaf: '#3a7d2e', fruit: '#e8821e', shape: 'pumpkin',
+    blurb: 'Big orange pumpking for autumn feasts.',
+  },
   azureberry: {
-    id: 'azureberry',
-    name: 'Azureberry',
-    seedPrice: 22,
-    sellPrice: 55,
-    points: 5,
-    seasons: ['Autumn', 'Winter'],
-    sprout: '#8a9bd8',
-    leaf: '#5a6fc0',
-    fruit: '#4a5fd0',
+    id: 'azureberry', short: 'Berry', name: 'Azureberry',
+    seedPrice: 22, sellPrice: 55, points: 5,
+    seasons: ['Autumn', 'Winter'], peak: 'Winter',
+    sprout: '#8a9bd8', leaf: '#5a6fc0', fruit: '#4a5fd0', shape: 'berry',
     blurb: 'Slow, cool-weather berries. Worth the wait.',
   },
+  frostcarrot: {
+    id: 'frostcarrot', short: 'Carrot', name: 'Frostcarrot',
+    seedPrice: 8, sellPrice: 20, points: 3,
+    seasons: ['Winter'], peak: 'Winter',
+    sprout: '#9ac86a', leaf: '#5a9a3a', fruit: '#ff7a2e', shape: 'carrot',
+    blurb: 'Sweet under frost. The only thing that hurries in Winter.',
+  },
+  moonbean: {
+    id: 'moonbean', short: 'Bean', name: 'Moonbean',
+    seedPrice: 30, sellPrice: 70, points: 6,
+    seasons: ['Spring', 'Summer', 'Autumn', 'Winter'], peak: 'Spring',
+    sprout: '#b8a8e8', leaf: '#7a68c8', fruit: '#e8e0ff', shape: 'bean',
+    blurb: 'A rare pale bean that grows in any season, slowly.',
+  },
 };
-export const CROP_ORDER = ['goldcorn', 'rubytom', 'azureberry'];
+export const CROP_ORDER = [
+  'springpea', 'goldcorn', 'sunmelon', 'rubytom',
+  'pumpking', 'azureberry', 'frostcarrot', 'moonbean',
+];
 
-export const EGG_SELL = 8;
+// Animal produce: what a morning in the yard is worth.
+export const PRODUCE = {
+  egg: { id: 'egg', name: 'Egg', sellPrice: 8 },
+  wool: { id: 'wool', name: 'Wool', sellPrice: 18 },
+  milk: { id: 'milk', name: 'Milk', sellPrice: 15 },
+};
 
 // Upgrades sold in the market. Each one opens a new way to play.
 export const UPGRADES = {
   sprinkler: {
-    id: 'sprinkler',
-    name: 'Brass Sprinkler',
-    price: 150,
+    id: 'sprinkler', name: 'Brass Sprinkler', price: 150,
     blurb: 'Waters the 3x3 soil around it every morning.',
   },
   northfield: {
-    id: 'northfield',
-    name: 'North Field',
-    price: 200,
+    id: 'northfield', name: 'North Field', price: 200,
     blurb: 'Clears the north plots: 6 more rows of soil to farm.',
   },
   hen: {
-    id: 'hen',
-    name: 'Extra Hen',
-    price: 60,
+    id: 'hen', name: 'Extra Hen', price: 60,
     blurb: 'One more hen in the coop, one more egg each morning.',
+  },
+  sheep: {
+    id: 'sheep', name: 'Woolly Sheep', price: 120,
+    blurb: 'Grazes in the pasture. Shear it every second morning for wool.',
+  },
+  cow: {
+    id: 'cow', name: 'Gentle Cow', price: 250,
+    blurb: 'A calm cow in the pasture. Fresh milk every morning.',
   },
 };
 export const MAX_HENS = 4;
+export const MAX_SHEEP = 4;
+export const MAX_COWS = 2;
+
+// Daily orders: the board asks for this many of a crop, produce pays more.
+export const ORDER_REWARD_MULT = 1.6;
+export const ORDER_CROP_QTY = [2, 3, 4];
+export const ORDER_PRODUCE_QTY = [1, 2, 3];
 
 export const TOOLS = {
   hoe: { id: 'hoe', name: 'Hoe', short: 'Hoe', key: '1', cost: COST.till },
