@@ -15,6 +15,7 @@ Serve `game/` with any static server (or `node serve.ts`) and open it in desktop
 - **1–4** — Hoe, Seeds, Watering Can, Harvest Hands · **5** — place a sprinkler
 - **Q** — switch seed type · **E** — collect eggs, shear sheep, milk cows / sleep at the farmhouse
 - **F** — cast / reel in at the pond (fishing rod required) · **V** — save now · **R R** — new game
+- **Click the preserving shed** — turn 3 of one harvest into 2 jars of preserves, ready tomorrow
 - **B** — market · **O** — daily orders · **C** — calendar · **N** — sleep · **H** — help · **M** — sound
 
 ## The loop
@@ -22,6 +23,8 @@ Serve `game/` with any static server (or `node serve.ts`) and open it in desktop
 Till soil with the hoe, plant seeds, water them every day, and watch crops grow through four visible stages. Watered crops grow overnight — faster in their favourite season. Harvest, sell at the market, buy more seeds, and spend coins on a brass sprinkler, the north field, or more animals.
 
 Every morning the orders board pins up three new requests from the townsfolk — fill one from your harvest and produce and it pays 60% above market. Prices move with the seasons: a crop peaks in its best season, and the town's wanted crop of the day pays half again. Hens lay an egg each morning, sheep grow wool back over two sleeps, and cows give fresh milk every morning. Sleep at the farmhouse to end the day and refill your energy.
+
+The preserving shed by the pond path turns harvest into slow money: click it with three of one crop in your pack and two jars of preserves are ready the next morning, each worth twice the raw crop. And the farmer grows with the work — tilling, planting, watering, harvesting, fishing, filling orders and preserving all earn experience, and each level raises max energy by ten, so a busy farmer can do more before the day ends.
 
 The sky has its own mind: rain waters every tilled tile overnight, and a storm holds the crops back a night — the calendar shows the next three mornings so you can plan around it. The pond is not decoration: buy a fishing rod at the market, cast from the bank with **F**, and reel in when the bobber dips. Sunny Perch, Moon Carp and the rare Golden Koi all sell at the market, and the travelling merchant (about one morning in four) pays double for fish.
 
@@ -33,6 +36,8 @@ Eight original crops: **Springpea** (fast, Spring), **Goldcorn** (Spring/Summer)
 
 | File | Job |
 |---|---|
+| `game/src/mastery.js` | Farmer levels: XP per job, energy cap per level |
+| `game/src/processing.js` | Preserving shed: harvest in, jars out tomorrow |
 | `game/src/weather.js` | Weather, forecast, travelling merchant |
 | `game/src/fishing.js` | Pond fishing: cast, bite, catch |
 | `game/src/goals.js` | Year 1 goal, festival, day-1 tutorial |

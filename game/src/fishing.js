@@ -7,6 +7,7 @@
 import { FISH, COST } from './config.js';
 import { makeRng, say, floatCoins } from './state.js';
 import { spendEnergy } from './farm.js';
+import { addXp, XP } from './mastery.js';
 
 export const POND = { x: 1100, y: 590, rx: 75, ry: 33 };
 
@@ -89,6 +90,7 @@ export function reelFishing(state) {
   const fish = FISH[id];
   state.fish[id] = (state.fish[id] || 0) + 1;
   state.stats.fished = (state.stats.fished || 0) + 1;
+  addXp(state, XP.fish);
   f.active = false;
   f.phase = 'idle';
   floatCoins(state, f.bobX, f.bobY - 30, `+${fish.price}c ${fish.name}!`);

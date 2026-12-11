@@ -8,6 +8,8 @@ import { generateDailyOrders } from './orders.js';
 import { weatherForDay, merchantForDay } from './weather.js';
 import { checkGoal } from './goals.js';
 import { saveGame } from './save.js';
+import { addXp, XP } from './mastery.js';
+import { tickPreserving } from './processing.js';
 
 export function spendEnergy(state, amount) {
   if (state.energy < amount) {
@@ -25,6 +27,7 @@ export function till(state, tile) {
   if (!spendEnergy(state, COST.till)) return false;
   tile.tilled = true;
   tile.watered = false;
+  addXp(state, XP.till);
   return true;
 }
 
@@ -43,6 +46,7 @@ export function plant(state, tile) {
   tile.points = 0;
   tile.watered = false;
   state.stats.planted += 1;
+  addXp(state, XP.plant);
   return true;
 }
 
@@ -53,6 +57,7 @@ export function water(state, tile) {
   if (!spendEnergy(state, COST.water)) return false;
   tile.watered = true;
   state.stats.watered += 1;
+  addXp(state, XP.water);
   return true;
 }
 
@@ -69,6 +74,7 @@ export function harvest(state, tile) {
   tile.crop = null;
   tile.points = 0;
   tile.watered = false;
+  addXp(state, XP.harvest);
   return true;
 }
 
@@ -115,9 +121,10 @@ function waterAllTiles(state) {
 }
 
 // One night passes: rain waters the fields first, sprinklers water
-// next, watered crops grow (unless a storm holds them back), hens lay,
-// sheep grow their wool back, cows fill up with milk, and the board pins
-// up three fresh orders for the new day. Then the farm saves itself.
+// next, watered crops grow (unless a storm holds them back), the shed
+// finishes its jars, hens lay, sheep grow their wool back, cows fill up
+// with milk, and the board pins up three fresh orders for the new day.
+// Then the farm saves itself.
 export function sleepNight(state) {
   const weather = state.weather || 'sunny';
   const storm = weather === 'storm';
@@ -143,8 +150,10 @@ export function sleepNight(state) {
   }
   for (const cow of state.cows) cow.milkReady = true;
   state.day += 1;
-  state.energy = ENERGY_MAX;
+  state.energy = state.energyMax || ENERGY_MAX;
   state.slept = true;
+  // The shed finishes its jars overnight, so preserves wait in the pack.
+  tickPreserving(state);
   state.weather = weatherForDay(state.day);
   state.merchant = merchantForDay(state.day);
   generateDailyOrders(state);

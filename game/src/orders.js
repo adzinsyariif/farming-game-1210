@@ -9,6 +9,7 @@ import {
 } from './config.js';
 import { makeRng, cropInSeason, say, floatCoins } from './state.js';
 import { priceForCrop, priceForProduce } from './prices.js';
+import { addXp, XP } from './mastery.js';
 
 // The folk who order: a name and a line, picked by the order's index.
 const ORDER_FOLK = [
@@ -91,6 +92,7 @@ export function deliverOrder(state, orderId) {
   state.coins += order.reward;
   state.stats.earned += order.reward;
   state.stats.ordersDone += 1;
+  addXp(state, XP.order);
   order.done = true;
   floatCoins(state, 640, 300, `+${order.reward}c · ${order.folk} thanks you!`);
   say(state, `${order.folk} paid ${order.reward}c for ${order.qty} ${orderItemName(order)}.`);

@@ -19,6 +19,8 @@ export const VIEW_H = 720;
 export const PASTURE = { x: 44, y: 286, w: 204, h: 176 };
 
 export const ENERGY_MAX = 100;
+// A farmer's energy cap grows with mastery: 100 on Day 1, then +10 per
+// level (see mastery.js). state.energyMax holds the live cap.
 export const COST = { till: 4, plant: 2, water: 2, harvest: 2, place: 3, shear: 4, milk: 2, fish: 2 };
 
 // One season lasts this many days; the year cycles Spring, Summer, Autumn, Winter.
@@ -164,11 +166,25 @@ export const TOOLS = {
 };
 export const TOOL_ORDER = ['hoe', 'plant', 'water', 'harvest'];
 
+// Preserving: three of one crop go into the shed, two jars of
+// preserves come out the next morning, each worth twice the raw crop.
+export const PRESERVE_IN = 3;
+export const PRESERVE_OUT = 2;
+
+// The preserving shed stands by the pond path; the scarecrow guards
+// the main field's bottom-right corner tile.
+export const SHED = { x: 950, y: 520 };
+export const SCARECROW = { x: 816, y: 480 };
+
+// Farmer levels: experience needed to reach each level after the first.
+// Level 1 starts at 0; each level adds 10 max energy (see mastery.js).
+export const LEVEL_XP = [0, 25, 60, 110, 175, 260, 380];
+
 // Warm palette for the whole farm.
 export const PALETTE = {
   grass: '#8fbf5f',
-  grassDark: '#7daa4e',
-  grassLight: '#a2cf74',
+  grassDark: '#87b75c',
+  grassLight: '#9ac868',
   soil: '#8a5a34',
   soilDark: '#6f4525',
   soilWet: '#5d3a20',

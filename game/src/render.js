@@ -7,8 +7,11 @@ import {
   CROPS, CROP_ORDER, FIELD_COLS, FIELD_ROWS, FIELD_X, FIELD_Y,
   NORTH_COLS, NORTH_ROWS, NORTH_X, NORTH_Y, PALETTE, TILE,
   TOOL_ORDER, TOOLS, VIEW_W, VIEW_H, GOAL_TARGET, GOAL_DEADLINE_DAY,
+  SHED, SCARECROW,
 } from './config.js';
-import { seasonOf, seasonDayOf } from './state.js';
+import { seasonOf, seasonDayOf, totalJars } from './state.js';
+import { levelForXp, levelProgress } from './mastery.js';
+import { shedStatusText } from './processing.js';
 import { goalProgress, goalDaysLeft, goalPercent, tutorialActive, tutorialStepText } from './goals.js';
 import { totalFish } from './fishing.js';
 import { seasonLabel, dayLabel, calendarRows, seasonColor, forecastText } from './calendar.js';
@@ -19,12 +22,13 @@ import {
   drawFarmer, drawFarmhouse, drawMarketStall, drawCoop,
   drawTree, drawPond, drawSprinkler, drawPastureFence,
   drawFarmSign, drawNoticeBoard, drawButterfly,
+  drawPreserveShed, drawScarecrow,
 } from './sprites.js';
 import { shopRows, SHOP_TABS, SHOP_TAB_LABELS, wantedLine } from './shop.js';
 import { orderItemName, orderHave, ordersLeft } from './orders.js';
 
 // Clickable regions from the last frame; main.js reads these after render.
-export const regions = { tools: [], seeds: [], shop: [], shopTabs: [], orders: [], buttons: {}, tiles: [] };
+export const regions = { tools: [], seeds: [], shop: [], shopTabs: [], orders: [], buttons: {}, tiles: [], shed: null };
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -117,6 +121,14 @@ function produceIcon(ctx, kind, x, y) {
     ctx.beginPath(); ctx.moveTo(x + 7, y); ctx.lineTo(x + 13, y - 5); ctx.lineTo(x + 13, y + 5); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#3a2a1a';
     ctx.beginPath(); ctx.arc(x - 4, y - 1, 1.2, 0, Math.PI * 2); ctx.fill();
+  } else if (kind === 'jar') {
+    // A jar of preserves: amber glass with a wooden lid.
+    ctx.fillStyle = '#e8a83c';
+    ctx.beginPath(); ctx.roundRect(x - 6, y - 6, 12, 15, 4); ctx.fill();
+    ctx.fillStyle = '#8a5a34';
+    ctx.fillRect(x - 6, y - 9, 12, 4);
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.fillRect(x - 4, y - 3, 2, 9);
   } else {
     ctx.fillStyle = '#bfe3f2';
     ctx.beginPath(); ctx.roundRect(x - 5, y - 8, 10, 16, 3); ctx.fill();
@@ -141,18 +153,28 @@ function drawTopBar(ctx, state) {
   // Coins.
   coinIcon(ctx, 520, 29, 13);
   text(ctx, `${state.coins}`, 540, 29, 26, PALETTE.ink, 'bold');
-  // Energy bar. The bar is short on purpose: the value is drawn in the
-  // clear gap between the bar and the Market button, never under it.
+  // Energy bar, sized against the farmer's levelled cap — and the
+  // level itself, with a thin experience bar beneath, so the farmer's
+  // growth reads in the HUD and in every screenshot.
   // (v2 drew the number at x=830, where a three-digit value ran into the
   // Market button at x=852 and read as "10(".)
-  text(ctx, 'Energy', 640, 20, 14, '#6a5138');
+  const energyMax = state.energyMax || 100;
+  const level = levelForXp(state.xp || 0);
+  text(ctx, 'Energy', 640, 19, 13, '#6a5138');
   ctx.fillStyle = '#e0d4b8';
-  roundRect(ctx, 640, 28, 150, 16, 8);
+  roundRect(ctx, 640, 25, 150, 14, 7);
   ctx.fill();
   ctx.fillStyle = state.energy > 30 ? '#7ec850' : '#e05a4e';
-  roundRect(ctx, 640, 28, Math.max(16, 150 * (state.energy / 100)), 16, 8);
+  roundRect(ctx, 640, 25, Math.max(14, 150 * (state.energy / energyMax)), 14, 7);
   ctx.fill();
-  text(ctx, `${state.energy}`, 800, 36, 15, PALETTE.ink, 'bold');
+  text(ctx, `${state.energy}`, 800, 33, 14, PALETTE.ink, 'bold');
+  text(ctx, `Lv ${level}`, 640, 50, 12, '#6a5138', 'bold');
+  ctx.fillStyle = '#e0d4b8';
+  roundRect(ctx, 668, 44, 122, 9, 4);
+  ctx.fill();
+  ctx.fillStyle = '#c99a1a';
+  roundRect(ctx, 668, 44, Math.max(9, 122 * levelProgress(state.xp || 0)), 9, 4);
+  ctx.fill();
   // Buttons on the right.
   const left = ordersLeft(state);
   const buttons = [
@@ -229,15 +251,16 @@ function drawInventoryBar(ctx, state) {
     ctx.lineWidth = 1;
     ctx.stroke();
     text(ctx, `${state.harvest[cropId] || 0}`, x + 12, y + 44, 13, PALETTE.ink, 'bold', 'center');
-    x += 20;
+    x += 18;
   }
-  // Animal produce: eggs, wool, milk — and the morning's catch.
+  // Animal produce: eggs, wool, milk — the morning's catch, and the
+  // jars of preserves waiting in the pack.
   x += 4;
-  const produce = [['egg', state.eggs], ['wool', state.wool], ['milk', state.milk], ['fish', totalFish(state)]];
+  const produce = [['egg', state.eggs], ['wool', state.wool], ['milk', state.milk], ['fish', totalFish(state)], ['jar', totalJars(state)]];
   for (const [kind, n] of produce) {
     produceIcon(ctx, kind, x + 8, y + 32);
     text(ctx, `x${n}`, x + 20, y + 32, 13, PALETTE.ink, 'bold');
-    x += 34;
+    x += 32;
   }
 }
 
@@ -443,7 +466,7 @@ function drawShopPanel(ctx, state) {
     ctx.stroke();
     text(ctx, row.label, px + 28, y + 9, 15, PALETTE.ink, 'bold');
     text(ctx, row.detail, px + 28, y + 22, 11, '#6a5138');
-    const action = row.kind === 'seed' ? 'Buy 1' : row.kind === 'sell' || row.kind === 'produce' || row.kind === 'fish' ? 'Sell all' : 'Buy';
+    const action = row.kind === 'seed' ? 'Buy 1' : row.kind === 'sell' || row.kind === 'produce' || row.kind === 'fish' || row.kind === 'jar' ? 'Sell all' : 'Buy';
     ctx.fillStyle = '#4a7fc0';
     roundRect(ctx, px + panelW - 96, y + 3, 82, 24, 8);
     ctx.fill();
@@ -550,10 +573,10 @@ export function drawWorld(ctx, state, time, hoverTile, mouse) {
     for (let gx = 0; gx < 27; gx++) {
       const r = grassHash(gx, gy);
       const x = gx * 48, y = gy * 48;
-      if (r < 0.26) {
+      if (r < 0.16) {
         ctx.fillStyle = PALETTE.grassDark;
         ctx.fillRect(x, y, 48, 48);
-      } else if (r < 0.38) {
+      } else if (r < 0.24) {
         ctx.fillStyle = PALETTE.grassLight;
         ctx.fillRect(x, y, 48, 48);
       }
@@ -606,14 +629,30 @@ export function drawWorld(ctx, state, time, hoverTile, mouse) {
     ctx.fillRect(0, 56, VIEW_W, VIEW_H - 120);
   }
 
-  // Buildings and nature.
+  // Buildings and nature. The stall and the board sit low enough that
+  // the goal chip (y 64..94) never clips their signs — v3 parked the
+  // stall at y=130 and its MARKET sign ran under the chip.
   drawFarmhouse(ctx, 110, 120);
-  drawMarketStall(ctx, 1130, 130);
-  drawNoticeBoard(ctx, 1010, 128, ordersLeft(state));
+  drawMarketStall(ctx, 1130, 152);
+  drawNoticeBoard(ctx, 1010, 150, ordersLeft(state));
   drawCoop(ctx, 1100, 330);
   drawPond(ctx, 1100, 590, 150, 66, time);
   drawPastureFence(ctx);
-  drawFarmSign(ctx, 210, 195);
+  // The farm sign stands on the grass between the farmhouse and the
+  // pasture — clear of the north field, which covers its old spot.
+  drawFarmSign(ctx, 150, 240);
+  // The preserving shed by the pond path, with its sign saying what is
+  // cooking, what is ready, or how to start a batch.
+  drawPreserveShed(ctx, SHED.x, SHED.y, state, time);
+  regions.shed = { x: SHED.x - 54, y: SHED.y - 54, w: 108, h: 104 };
+  const shedLine = shedStatusText(state);
+  ctx.font = 'bold 12px sans-serif';
+  const shedW = Math.min(320, ctx.measureText(shedLine).width + 20);
+  ctx.fillStyle = 'rgba(58,42,26,0.9)';
+  // The label floats above the shed's own sign, never over it.
+  roundRect(ctx, SHED.x - shedW / 2, SHED.y - 94, shedW, 20, 8);
+  ctx.fill();
+  text(ctx, shedLine, SHED.x, SHED.y - 83, 12, '#fff7e0', 'bold', 'center');
   for (const d of state.decor) {
     if (d.kind === 'tree') drawTree(ctx, d.x, d.y, season);
     else if (d.kind === 'flower') {
@@ -650,6 +689,9 @@ export function drawWorld(ctx, state, time, hoverTile, mouse) {
   roundRect(ctx, FIELD_X - 8, FIELD_Y - 8, FIELD_COLS * TILE + 16, FIELD_ROWS * TILE + 16, 10);
   ctx.fill();
   drawField(ctx, state, state.soil, FIELD_COLS, FIELD_ROWS, FIELD_X, FIELD_Y, time, hoverTile);
+  // The scarecrow guards the field's bottom-right corner, standing in
+  // front of the crop it watches over.
+  drawScarecrow(ctx, SCARECROW.x, SCARECROW.y, time);
 
   // Eggs, hens, sheep and cows.
   for (const egg of state.eggsOnGround) drawEgg(ctx, egg.x, egg.y);

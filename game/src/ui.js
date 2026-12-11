@@ -9,6 +9,7 @@ import {
 import { tileAt, say } from './state.js';
 import { harvest, plant, till, water } from './farm.js';
 import { buySeed, sellCrop, sellProduce, sellFish, buyUpgrade } from './shop.js';
+import { sellJars, startPreserving } from './processing.js';
 import { deliverOrder } from './orders.js';
 import { reelFishing, POND } from './fishing.js';
 import { playSound } from './audio.js';
@@ -121,6 +122,10 @@ export function handleShopClick(state, x, y) {
       const gain = sellFish(state, row.id);
       if (gain > 0) { playSound('coin'); say(state, `Sold for ${gain}c.`); }
       else playSound('error');
+    } else if (row.kind === 'jar') {
+      const gain = sellJars(state, row.id);
+      if (gain > 0) { playSound('coin'); say(state, `Sold preserves for ${gain}c.`); }
+      else playSound('error');
     } else if (row.kind === 'upgrade') {
       if (buyUpgrade(state, row.id)) { playSound('coin'); say(state, `${row.label} is yours.`); }
       else playSound('error');
@@ -174,6 +179,13 @@ export function handleClick(state, x, y) {
       playSound('click');
       return;
     }
+  }
+  // A click on the preserving shed starts a batch from the harvest the
+  // farmer holds most of — three of one crop in, two jars out tomorrow.
+  if (regions.shed && inside(regions.shed, x, y)) {
+    if (startPreserving(state)) playSound('plant');
+    else playSound('error');
+    return;
   }
   // A click on the pond casts (or reels in) the fishing line, when the
   // farmer is standing on the bank.

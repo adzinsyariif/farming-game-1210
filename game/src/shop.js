@@ -7,6 +7,7 @@ import { CROPS, CROP_ORDER, PRODUCE, FISH, UPGRADES, MAX_HENS, MAX_SHEEP, MAX_CO
 import { say } from './state.js';
 import { priceForCrop, priceForProduce, priceNote, wantedCropId } from './prices.js';
 import { priceForFish } from './fishing.js';
+import { priceForJar, sellJars } from './processing.js';
 import { addSheep, addCow } from './livestock.js';
 
 export const SHOP_TABS = ['seeds', 'sell', 'upgrades'];
@@ -130,6 +131,17 @@ export function shopRows(state) {
       });
     }
     rows.push(...sellFishRows(state));
+    // Preserves: only the crops the farmer actually holds jars of, so
+    // the Sell tab stays short enough to read at a glance.
+    for (const id of CROP_ORDER) {
+      const held = state.jars[id] || 0;
+      if (held <= 0) continue;
+      rows.push({
+        kind: 'jar', id, label: `Sell ${CROPS[id].name} preserves`,
+        detail: `${priceForJar(id)}c each · slow-made in the shed, worth twice the raw crop · you hold ${held}`,
+        owned: held,
+      });
+    }
   } else {
     for (const id of Object.keys(UPGRADES)) {
       const up = UPGRADES[id];

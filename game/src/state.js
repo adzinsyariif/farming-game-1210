@@ -25,6 +25,12 @@ export function newGame() {
     day: 1,
     coins: 50,
     energy: ENERGY_MAX,
+    // Mastery: experience and the energy cap it earns (see mastery.js).
+    xp: 0,
+    energyMax: ENERGY_MAX,
+    // Preserving: jars ready to sell, and batches still cooking.
+    jars: { springpea: 0, goldcorn: 0, rubytom: 0, sunmelon: 0, pumpking: 0, azureberry: 0, frostcarrot: 0, moonbean: 0 },
+    preserving: [],
     tool: 'hoe',
     seedPick: 'springpea',
     seeds: { springpea: 5, goldcorn: 3, rubytom: 1, sunmelon: 0, pumpking: 0, azureberry: 0, frostcarrot: 0, moonbean: 0 },
@@ -154,6 +160,11 @@ export function totalSeeds(state) {
 
 export function totalHarvest(state) {
   return CROP_ORDER.reduce((n, id) => n + (state.harvest[id] || 0), 0);
+}
+
+// How many jars of preserves the farmer is carrying, across all crops.
+export function totalJars(state) {
+  return CROP_ORDER.reduce((n, id) => n + (state.jars[id] || 0), 0);
 }
 
 export function tileAt(state, col, row, field) {

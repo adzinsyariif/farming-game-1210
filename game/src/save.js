@@ -5,11 +5,11 @@
 // save that fails to read is simply ignored — the farm starts over on
 // Day 1 rather than crashing.
 
-const SAVE_KEY = 'sunnybrook-farm-v3';
+const SAVE_KEY = 'sunnybrook-farm-v4';
 
 const FIELDS = [
-  'day', 'coins', 'energy', 'tool', 'seedPick', 'seeds', 'harvest',
-  'eggs', 'wool', 'milk', 'soil', 'north', 'northUnlocked', 'sprinklers',
+  'day', 'coins', 'energy', 'energyMax', 'xp', 'tool', 'seedPick', 'seeds', 'harvest',
+  'eggs', 'wool', 'milk', 'jars', 'preserving', 'soil', 'north', 'northUnlocked', 'sprinklers',
   'hens', 'henSpots', 'eggsOnGround', 'sheep', 'cows', 'orders', 'stats',
   'hasRod', 'fish', 'goalMilestones', 'goalComplete',
   'tutorialStep', 'tutorialDone', 'player', 'weather', 'merchant',
@@ -48,11 +48,17 @@ export function clearSave() {
 }
 
 // Pour a save back into a fresh state, then tidy the bits that belong
-// to the moment: panels closed, the line reeled in, help hidden.
+// to the moment: panels closed, the line reeled in, help hidden. A save
+// from an older farm version simply lacks the new fields, so they keep
+// their fresh defaults instead of breaking the load.
 export function applySave(state, data) {
   for (const key of FIELDS) {
     if (data[key] !== undefined) state[key] = data[key];
   }
+  if (state.energyMax === undefined) state.energyMax = 100;
+  if (state.xp === undefined) state.xp = 0;
+  if (state.jars === undefined) state.jars = {};
+  if (state.preserving === undefined) state.preserving = [];
   state.shopOpen = false;
   state.ordersOpen = false;
   state.calendarOpen = false;

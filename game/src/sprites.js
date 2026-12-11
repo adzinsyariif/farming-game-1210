@@ -373,3 +373,86 @@ export function drawButterfly(ctx, b, time) {
   ctx.fillRect(-1, -3, 2, 6);
   ctx.restore();
 }
+
+// The preserving shed: a little hut with a shelf of amber jars out
+// front, steam curling from its chimney while a batch cooks, and a
+// sign that says what is inside. The shed is where harvest becomes
+// preserves worth twice the raw crop.
+export function drawPreserveShed(ctx, x, y, state, time) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = 'rgba(0,0,0,0.15)';
+  ctx.beginPath(); ctx.ellipse(0, 34, 52, 9, 0, 0, Math.PI * 2); ctx.fill();
+  // Walls and a moss-green roof.
+  ctx.fillStyle = '#a8763f';
+  ctx.fillRect(-42, -8, 84, 42);
+  ctx.strokeStyle = PALETTE.wood;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(-42, -8, 84, 42);
+  ctx.fillStyle = '#5a8f3a';
+  ctx.beginPath();
+  ctx.moveTo(-48, -8); ctx.lineTo(0, -36); ctx.lineTo(48, -8); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#4a7a2e';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  // Chimney with steam while a batch cooks.
+  ctx.fillStyle = '#8a6a4a';
+  ctx.fillRect(26, -32, 10, 18);
+  if (state.preserving.length > 0) {
+    ctx.fillStyle = `rgba(255,255,255,${0.45 + 0.25 * Math.sin(time * 3)})`;
+    ctx.beginPath(); ctx.arc(31, -40 - Math.sin(time * 2) * 2, 5, 0, Math.PI * 2); ctx.arc(35, -48, 6, 0, Math.PI * 2); ctx.fill();
+  }
+  // Door, and a shelf of amber jars out front.
+  ctx.fillStyle = '#5a3a22';
+  ctx.fillRect(-10, 8, 20, 26);
+  ctx.fillStyle = '#c98a4a';
+  ctx.fillRect(-40, 18, 34, 5);
+  for (let i = 0; i < 3; i++) {
+    ctx.fillStyle = '#e8a83c';
+    ctx.beginPath(); ctx.roundRect(-38 + i * 11, 6, 8, 12, 3); ctx.fill();
+    ctx.fillStyle = '#8a5a34';
+    ctx.fillRect(-38 + i * 11, 4, 8, 3);
+  }
+  // Sign.
+  ctx.fillStyle = '#5a4a3a';
+  ctx.font = 'bold 12px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('PRESERVES', 0, -42);
+  ctx.restore();
+}
+
+// The scarecrow: a straw-hatted friend standing guard over the field,
+// so the farm looks tended even before a single seed sprouts.
+export function drawScarecrow(ctx, x, y, time) {
+  ctx.save();
+  ctx.translate(x, y);
+  const sway = Math.sin(time * 1.2) * 1.5;
+  ctx.rotate(sway * 0.02);
+  // Shadow.
+  ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  ctx.beginPath(); ctx.ellipse(0, 6, 13, 4, 0, 0, Math.PI * 2); ctx.fill();
+  // Post and crossbar.
+  ctx.strokeStyle = '#7a5230';
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(0, 6); ctx.lineTo(0, -26); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-14, -16); ctx.lineTo(14, -16); ctx.stroke();
+  // Shirt and sleeves.
+  ctx.fillStyle = '#c65b3c';
+  ctx.fillRect(-13, -26, 26, 16);
+  ctx.fillStyle = '#e8dcc0';
+  ctx.fillRect(-13, -26, 6, 8);
+  ctx.fillRect(7, -26, 6, 8);
+  // Head: a stitched sack face under a straw hat.
+  ctx.fillStyle = '#f2e2b8';
+  ctx.beginPath(); ctx.arc(0, -32, 8, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#3a2a1a';
+  ctx.beginPath(); ctx.arc(-3, -33, 1.2, 0, Math.PI * 2); ctx.arc(3, -33, 1.2, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#3a2a1a';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(-4, -28); ctx.lineTo(4, -28); ctx.stroke();
+  ctx.fillStyle = '#e8c86a';
+  ctx.beginPath(); ctx.ellipse(0, -37, 12, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#d8b45a';
+  ctx.beginPath(); ctx.arc(0, -39, 6, Math.PI, 0); ctx.fill();
+  ctx.restore();
+}
